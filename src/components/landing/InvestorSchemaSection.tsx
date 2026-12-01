@@ -26,7 +26,7 @@ const SOURCES = [
     kind: 'From a company',
     lines: [
       "Statements from a company's own ledger",
-      'Shared when both sides opt in',
+      'Sent when the company adds your graph ID',
     ],
   },
 ]

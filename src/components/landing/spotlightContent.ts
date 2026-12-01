@@ -44,7 +44,7 @@ export const fundSpotlights: Spotlight[] = [
       "When a portfolio company keeps its books on RoboLedger, it shares its reports straight into your fund's graph. Open them rendered, and ask about them in plain English.",
     bullets: [
       "Link a holding to its issuer's graph, and the link resolves when the company shares",
-      "Both sides opt in: you name the company's graph, and the company names your fund's",
+      'You give the company your graph ID and it shares; a sender you did not expect can be blocked',
       'Statements read side by side with the public filings',
     ],
     caption: 'Portfolio Reports',
