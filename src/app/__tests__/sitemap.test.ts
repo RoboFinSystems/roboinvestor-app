@@ -164,7 +164,13 @@ describe('sitemap', () => {
       {
         ticker: 'MSFT',
         date: '2026-07-30',
-        history: [{ version: '2026-Q2', date: '2026-04-29', assets: {} }],
+        history: [
+          {
+            version: '2026-Q2',
+            date: '2026-04-29',
+            assets: { brief: 'msft/2026-Q2/brief.md' },
+          },
+        ],
       },
     ])
     const byUrl = new Map((await sitemap()).map((e) => [e.url, e.lastModified]))
@@ -172,6 +178,19 @@ describe('sitemap', () => {
     expect(byUrl.get('https://roboinvestor.ai/research/msft/2026-q2')).toEqual(
       new Date('2026-04-29')
     )
+  })
+
+  it('lists no earlier report that has no brief, since it has no page', async () => {
+    mockGetAllCoverage.mockResolvedValue([
+      {
+        ticker: 'MSFT',
+        date: '2026-07-30',
+        history: [{ version: '2026-Q2', date: '2026-04-29', assets: {} }],
+      },
+    ])
+    const urls = (await sitemap()).map((e) => e.url)
+
+    expect(urls).not.toContain('https://roboinvestor.ai/research/msft/2026-q2')
   })
 
   it('sends no lastmod for the hub when a build cannot read coverage', async () => {

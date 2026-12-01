@@ -6,6 +6,7 @@ import {
   fetchBrief,
   getAllCoverage,
   getCoverage,
+  pagedVersions,
   versionSlug,
 } from '@/lib/research'
 import { researchCanonical, SELF_ORIGIN } from '@/lib/research-site'
@@ -30,7 +31,7 @@ type Params = Promise<{ ticker: string; version: string }>
 export async function generateStaticParams() {
   const items = await getAllCoverage(revalidate).catch(() => [])
   return items.flatMap((item) =>
-    (item.history ?? []).map((h) => ({
+    pagedVersions(item).map((h) => ({
       ticker: item.ticker.toLowerCase(),
       version: versionSlug(h.version),
     }))

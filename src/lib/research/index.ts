@@ -11,6 +11,7 @@ export {
   getAllCoverage,
   getCoverage,
   getCoverageTickers,
+  pagedVersions,
   versionSlug,
   youtubeId,
 } from './catalog'
