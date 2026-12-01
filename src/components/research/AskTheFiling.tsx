@@ -38,29 +38,45 @@ export function AskTheFiling({
   company,
   ticker,
   prompt,
+  sector = false,
 }: {
   company: string
   ticker: string
   /** The brief's own prompt; a brief without one gets a question that works for any filer. */
   prompt?: string | null
+  /** A report about an industry, not one filer: no filer to name, and no default prompt. */
+  sector?: boolean
 }) {
-  const text = prompt || defaultPrompt(company)
+  const text = prompt || (sector ? null : defaultPrompt(company))
   return (
     <section className="mt-12 rounded-xl border border-cyan-500/30 bg-cyan-50/60 p-6 sm:p-8 dark:bg-gray-900/50">
       <h2 className="text-xl font-bold text-gray-900 dark:text-white">
         Ask the filing yourself
       </h2>
       <p className="mt-3 text-gray-700 dark:text-gray-300">
-        Every figure in this report came from {company}&apos;s SEC filings in
-        the RoboSystems SEC Shared Repository. Connect it to Claude or ChatGPT
-        and ask your own questions, starting with this one:
+        {sector ? (
+          <>
+            This report draws on the SEC filings of the companies it covers, in
+            the RoboSystems SEC Shared Repository. Connect it to Claude or
+            ChatGPT and ask your own questions
+          </>
+        ) : (
+          <>
+            Every figure in this report came from {company}&apos;s SEC filings
+            in the RoboSystems SEC Shared Repository. Connect it to Claude or
+            ChatGPT and ask your own questions
+          </>
+        )}
+        {text ? ', starting with this one:' : '.'}
       </p>
-      <div className="mt-4 flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-black/40">
-        <p className="flex-1 font-mono text-sm text-gray-900 dark:text-gray-100">
-          {text}
-        </p>
-        <CopyPrompt text={text} />
-      </div>
+      {text && (
+        <div className="mt-4 flex items-start gap-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-black/40">
+          <p className="flex-1 font-mono text-sm text-gray-900 dark:text-gray-100">
+            {text}
+          </p>
+          <CopyPrompt text={text} />
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap items-center gap-4">
         <Link
           href={trialHref(researchSource(ticker))}
