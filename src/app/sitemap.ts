@@ -7,7 +7,7 @@ import {
 import { PRODUCT_PAGES, productPageUrl } from '@/lib/product-pages'
 import { getAllCoverage } from '@/lib/research'
 import { RESEARCH_IS_CANONICAL_HERE, SELF_ORIGIN } from '@/lib/research-site'
-import { versionSlug } from '@/lib/research/catalog'
+import { pagedVersions, versionSlug } from '@/lib/research/catalog'
 import type { MetadataRoute } from 'next'
 
 /**
@@ -72,7 +72,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   // Each earlier report of a company's coverage is a page of its own.
   const archivedPages = coverage.flatMap((item) =>
-    (item.history ?? []).map((h) => ({
+    pagedVersions(item).map((h) => ({
       url: `${baseUrl}/research/${item.ticker.toLowerCase()}/${versionSlug(h.version)}`,
       lastModified: h.date ? new Date(h.date) : undefined,
       changeFrequency: 'yearly' as const,

@@ -4,7 +4,7 @@
 // @robosystems/core/research on 2026-09-03: roboinvestor.ai is the only site that
 // renders research, so the module lives with its one consumer.
 
-import type { Catalog, CoverageItem } from './types'
+import type { Catalog, CoverageItem, CoverageVersion } from './types'
 
 export const CATALOG_URL =
   process.env.NEXT_PUBLIC_RESEARCH_CATALOG_URL ||
@@ -60,6 +60,11 @@ export function youtubeId(url?: string | null): string | null {
   if (!url) return null
   const m = url.match(/(?:youtu\.be\/|[?&]v=|embed\/)([A-Za-z0-9_-]{6,})/)
   return m ? m[1] : null
+}
+
+/** The earlier versions that have a page: those with a brief to render. */
+export function pagedVersions(item: CoverageItem): CoverageVersion[] {
+  return (item.history ?? []).filter((h) => h.assets?.brief)
 }
 
 /** A version as it appears in a URL: `2026-Q2` is `/research/{ticker}/2026-q2`. */
