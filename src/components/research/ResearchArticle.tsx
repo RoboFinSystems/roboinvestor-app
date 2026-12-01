@@ -103,6 +103,7 @@ export function ResearchArticle({
         company={item.company}
         ticker={item.ticker}
         prompt={prompt}
+        sector={item.industries?.some((i) => i.hub) ?? false}
       />
 
       <CoverageHistory ticker={item.ticker} history={item.history} />

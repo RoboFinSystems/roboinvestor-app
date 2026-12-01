@@ -40,6 +40,39 @@ describe('AskTheFiling', () => {
     ).toBeInTheDocument()
   })
 
+  it('names no filer and invents no prompt for a sector report', () => {
+    render(
+      <AskTheFiling
+        company="U.S. Cannabis Sector"
+        ticker="CANNABIS"
+        prompt={null}
+        sector
+      />
+    )
+    expect(screen.queryByText(/U\.S\. Cannabis Sector's/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /copy/i })).toBeNull()
+    expect(
+      screen.getByRole('link', { name: /start the 14-day trial/i })
+    ).toHaveAttribute(
+      'href',
+      'https://robosystems.ai/pricing/from/research-cannabis'
+    )
+  })
+
+  it("keeps a sector brief's own prompt", () => {
+    render(
+      <AskTheFiling
+        company="U.S. Cannabis Sector"
+        ticker="CANNABIS"
+        prompt="Compare gross margin across the MSOs in the graph."
+        sector
+      />
+    )
+    expect(
+      screen.getByText('Compare gross margin across the MSOs in the graph.')
+    ).toBeInTheDocument()
+  })
+
   it('links to where the trial starts and offers a copy button', () => {
     render(<AskTheFiling company="Halvorsen Instruments Corp" ticker="HALV" />)
     expect(
