@@ -114,10 +114,13 @@ export function reportUrl(filing: CatalogFiling): string | null {
  * Largest file the server parses to render a page's statements, by kind. A
  * holon costs about five times a Tavi model's heap per byte (its RDF
  * expansion), and the server shares one Node heap with the logged-in app.
+ * Sized so two cold renders at once fit one instance: on 2026-12-01 a few
+ * 12-22 MB Tavi models (BDC 10-Ks) rendering together ran a 1 GB instance
+ * out of memory three times.
  */
 export const SERVER_RENDER_MAX_BYTES = {
-  tavi: 32_000_000,
-  holon: 6_000_000,
+  tavi: 8_000_000,
+  holon: 1_600_000,
 } as const
 
 /**
