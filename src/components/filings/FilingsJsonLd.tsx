@@ -7,6 +7,13 @@
 import type { CatalogFiling, CompanyCatalog } from '@/lib/filings/types'
 import { SELF_ORIGIN, researchCanonical } from '@/lib/research-site'
 
+/**
+ * The terms the derived files are published under: the same CC BY 4.0 as the
+ * whole graph on Hugging Face. Without it Search Console flags every Dataset
+ * with a missing-`license` warning, and Dataset Search shows no terms.
+ */
+export const DATASET_LICENSE = 'https://creativecommons.org/licenses/by/4.0/'
+
 function JsonLd({ data }: { data: Record<string, unknown> }) {
   return (
     <script
@@ -58,6 +65,7 @@ function datasetFor(
     url: pageUrl,
     identifier: filing.accession,
     isBasedOn: edgarFilingUrl(company, filing),
+    license: DATASET_LICENSE,
     temporalCoverage: filing.report_date ?? undefined,
     creator: {
       '@type': 'Organization',
