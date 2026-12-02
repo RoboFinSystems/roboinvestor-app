@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest'
 import {
   compactMoney,
   headlineFacts,
+  SERVER_STATEMENT_MAX_FACTS,
+  serverStatementBlocks,
   statementBlocks,
   withoutTextBlocks,
 } from '../statements'
@@ -331,6 +333,50 @@ describe('statementBlocks', () => {
 
   it('is empty for a report with no statements', () => {
     expect(statementBlocks(block('n1', 'Disclosure', 'Leases'))).toEqual([])
+  })
+
+  it("follows the structures' order, not the blocks' order", () => {
+    const r = merged(
+      block('cf', 'Statement', 'Consolidated Statements of Cash Flows'),
+      block('bs', 'Statement', 'Consolidated Balance Sheets')
+    )
+    r.structures[0].order = 2
+    r.structures[1].order = 1
+    expect(statementBlocks(r).map((ib) => ib.id)).toEqual(['bs', 'cf'])
+  })
+
+  describe('serverStatementBlocks', () => {
+    function withFacts(r: NormalizedReport, id: string, n: number) {
+      const ib = r.informationBlocks.find((b) => b.id === id)!
+      ib.factSet = `fs:${id}`
+      for (let i = 0; i < n; i++)
+        r.facts.push({
+          id: `${id}-${i}`,
+          factSet: null,
+          factSets: [`fs:${id}`],
+        } as unknown as Fact)
+    }
+
+    it('drops a statement too large to project on the server', () => {
+      const r = merged(
+        block(
+          'bs',
+          'Statement',
+          'Consolidated Statements of Financial Condition'
+        ),
+        block('soi', 'Statement', 'Consolidated Schedule of Investments')
+      )
+      withFacts(r, 'bs', 98)
+      withFacts(r, 'soi', SERVER_STATEMENT_MAX_FACTS + 1)
+      expect(statementBlocks(r).map((ib) => ib.id)).toEqual(['bs', 'soi'])
+      expect(serverStatementBlocks(r).map((ib) => ib.id)).toEqual(['bs'])
+    })
+
+    it('keeps a statement at the cap', () => {
+      const r = block('bs', 'Statement', 'Consolidated Balance Sheets')
+      withFacts(r, 'bs', SERVER_STATEMENT_MAX_FACTS)
+      expect(serverStatementBlocks(r).map((ib) => ib.id)).toEqual(['bs'])
+    })
   })
 })
 

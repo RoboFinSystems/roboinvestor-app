@@ -11,11 +11,7 @@ import type {
   PivotTable,
   UnitInfo,
 } from '@robosystems/report-components'
-import {
-  buildPivot,
-  isExternalFactUrl,
-  reportSections,
-} from '@robosystems/report-components'
+import { buildPivot, isExternalFactUrl } from '@robosystems/report-components'
 import { parseReportDocument } from '@robosystems/report-components/adapters'
 import { fetchReportText } from './catalog'
 
@@ -241,19 +237,66 @@ export function compactMoney(value: number, symbol: string): string {
 }
 
 /**
+ * Most facts a statement may carry and still be projected on the server. A
+ * primary statement carries tens to a few hundred; a BDC files its Schedule
+ * of Investments under a `Statement` role with tens of thousands (GBDC's
+ * FY2026 10-K: 20,278), and projecting that one took 50 s and 1.85 GB of heap
+ * (PFLT's ran past 4 GB). On 2026-12-01 those renders took the site down.
+ * A statement over the cap is left to the reader in the browser.
+ */
+export const SERVER_STATEMENT_MAX_FACTS = 2_000
+
+/** Facts per FactSet, by membership, in one pass over the report. */
+function factCounts(report: NormalizedReport): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const fact of report.facts) {
+    const sets = fact.factSets ?? (fact.factSet !== null ? [fact.factSet] : [])
+    for (const set of sets) counts.set(set, (counts.get(set) ?? 0) + 1)
+  }
+  return counts
+}
+
+/** The statement blocks small enough for the server to project. */
+export function serverStatementBlocks(
+  report: NormalizedReport
+): InformationBlock[] {
+  const counts = factCounts(report)
+  return statementBlocks(report).filter(
+    (ib) =>
+      ib.factSet === null ||
+      (counts.get(ib.factSet) ?? 0) <= SERVER_STATEMENT_MAX_FACTS
+  )
+}
+
+/**
  * The blocks the page renders: the sections the filer's role definitions mark
- * `Statement`, less the parentheticals, in the report's own order. Chosen
- * before anything is projected — the notes and disclosures, most of a
- * filing's sections, are never pivoted here.
+ * `Statement`, less the parentheticals, in the report's own order. Read from
+ * the structures, never from `reportSections`, which projects every block in
+ * the filing to learn its title (GBDC's 10-K: 51 s; PFLT's ran past 4 GB).
+ * The kind, title and order are the ones `reportSections` reports.
  */
 export function statementBlocks(report: NormalizedReport): InformationBlock[] {
-  const blocks = new Map(report.informationBlocks.map((ib) => [ib.id, ib]))
-  return reportSections(report)
-    .filter((s) => s.kind === 'Statement' && !/parenthetical/i.test(s.title))
-    .flatMap((s) => {
-      const ib = blocks.get(s.id)
-      return ib ? [ib] : []
+  const structureOf = (ib: InformationBlock) =>
+    (ib.structureId
+      ? report.structures.find((s) => s.id === ib.structureId)
+      : undefined) ??
+    report.structures.find((s) => s.blockType === ib.blockType) ??
+    null
+  return report.informationBlocks
+    .map((ib, index) => ({ ib, index, structure: structureOf(ib) }))
+    .filter(({ ib, structure }) => {
+      if (structure?.kind !== 'Statement') return false
+      const title = ib.structureId
+        ? (structure.structureName ?? ib.label ?? ib.blockType)
+        : (ib.label ?? ib.blockType)
+      return !/parenthetical/i.test(title)
     })
+    .sort(
+      (a, b) =>
+        (a.structure?.order ?? 99) - (b.structure?.order ?? 99) ||
+        a.index - b.index
+    )
+    .map(({ ib }) => ib)
 }
 
 /**
@@ -285,7 +328,7 @@ export async function loadPrimaryStatements(
 ): Promise<PrimaryStatements> {
   const text = await fetchReportText(reportFileUrl)
   const { report } = await parseReportDocument(text)
-  const tables = statementBlocks(report).flatMap((ib) => {
+  const tables = serverStatementBlocks(report).flatMap((ib) => {
     const table = withoutTextBlocks(buildPivot(report, ib))
     return table ? [table] : []
   })
