@@ -25,7 +25,7 @@ export function proxy(request: NextRequest) {
   const isDevelopment = process.env.NODE_ENV === 'development'
 
   // CloudFront CDN serving the research portal's catalog, briefs, images,
-  // video, and audio (produced by robosystems-content-machine). The research
+  // video, and audio (produced by the content pipeline). The research
   // pages fetch these client-side, so the host is needed in connect-src too.
   const RESEARCH_ASSETS = 'https://assets.robosystems.ai'
 

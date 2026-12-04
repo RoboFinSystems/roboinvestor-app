@@ -1,6 +1,6 @@
 // Which other reports a research page links to: the ones in the same industry.
 //
-// Each catalog item carries `industries`, written by robosystems-content-machine from its
+// Each catalog item carries `industries`, written by the content pipeline from its
 // classification tables: a list of {id, labels, primary}, primary first. An id is the
 // slug path of a node (technology/software/application/payroll-and-hcm), so two reports
 // are peers at a level when their ids share that many leading segments.
