@@ -1,5 +1,5 @@
 // Data access for the research catalog. The catalog is a single public JSON file served
-// via the CloudFront CDN, produced by `just reindex` in robosystems-content-machine.
+// via the CloudFront CDN, produced by `just reindex` in the content pipeline.
 // Fetched server-side (ISR) by the public research pages. Moved here from
 // @robosystems/core/research on 2026-09-03: roboinvestor.ai is the only site that
 // renders research, so the module lives with its one consumer.

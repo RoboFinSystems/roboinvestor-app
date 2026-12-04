@@ -1,4 +1,4 @@
-// Shared types for the equity-research catalog produced by robosystems-content-machine
+// Shared types for the equity-research catalog produced by the content pipeline
 // (https://assets.robosystems.ai/content/index.json). The company is the durable
 // entity; each run is a dated quarterly report version (latest + history[]).
 
@@ -13,7 +13,7 @@ export interface CoverageAssets {
   /** 1920x1080 PNG (~2.5 MB): the social and search image, and the card fallback. */
   thumbnail?: string
   /** Card-sized webps of the thumbnail, 800 and 1200 wide, published beside the PNG by
-   *  robosystems-content-machine (`card_thumbnails.py`) so cards load them straight from
+   *  the content pipeline (`card_thumbnails.py`) so cards load them straight from
    *  the CDN. Absent on items published before 2026-09-17 until the backfill runs. */
   thumbnail_card_800?: string
   thumbnail_card_1200?: string
