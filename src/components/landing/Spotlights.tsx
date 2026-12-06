@@ -1,4 +1,4 @@
-import { GraphGalaxies, GraphOrb } from '@robosystems/core/graph-stage'
+import { Dust, GraphGalaxies, GraphOrb } from '@robosystems/core/graph-stage'
 import { LiveDemo } from '@robosystems/core/ui-components'
 import ProductShot from './ProductShot'
 
@@ -33,6 +33,7 @@ export default function Spotlights({
 }: SpotlightsProps) {
   return (
     <section id={id} className="relative bg-black py-16 sm:py-24">
+      <Dust />
       {/* the two spotlight sections hang their orbs off opposite edges */}
       <GraphOrb side={id === 'features' ? 'right' : 'left'} count={2} />
       <GraphGalaxies
