@@ -1,4 +1,4 @@
-import { GraphOrb } from '@robosystems/core/graph-stage'
+import { Dust, GraphOrb } from '@robosystems/core/graph-stage'
 import Link from 'next/link'
 
 const SEC_REPOSITORY_HREF = 'https://robosystems.ai/pricing#sec-repository'
@@ -144,6 +144,7 @@ const colorClasses = {
 export default function ResearchSection() {
   return (
     <section id="research" className="relative bg-black py-16 sm:py-24">
+      <Dust />
       <GraphOrb side="right" count={1} />
       <div className="relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Header */}
