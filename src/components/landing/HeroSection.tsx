@@ -93,9 +93,8 @@ export default function HeroSection() {
               >
                 RoboSystems
               </a>
-              , the open-source knowledge graph for finance. Built by an
-              ex-Workiva principal financial knowledge engineer and inactive
-              CPA.
+              , the open-source knowledge graph for finance. Built by a former
+              Workiva principal financial knowledge engineer and inactive CPA.
             </p>
           </div>
 
