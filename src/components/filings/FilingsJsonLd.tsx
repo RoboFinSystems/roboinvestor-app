@@ -61,7 +61,7 @@ function datasetFor(
     '@context': 'https://schema.org',
     '@type': 'Dataset',
     name: filingName(company, filing),
-    description: `${company.name} (${company.ticker}) ${filing.form} filed ${filing.filing_date ?? ''}: the XBRL financial statements as a JSON-LD holon and a Project Tavi compiled model, with the filing as filed. Source: SEC EDGAR.`,
+    description: `${company.name} (${company.ticker}) ${filing.form} filed ${filing.filing_date ?? ''}: the XBRL financial statements as a JSON-LD holon and Tavi JSON, with the filing as filed. Source: SEC EDGAR.`,
     url: pageUrl,
     identifier: filing.accession,
     isBasedOn: edgarFilingUrl(company, filing),

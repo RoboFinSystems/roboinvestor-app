@@ -2,7 +2,7 @@
 
 **The equity research and portfolio app built on [RoboSystems](https://github.com/RoboFinSystems/robosystems), the open-source knowledge graph for finance.** RoboInvestor covers equity research on public companies, your fund's positions with their terms, and the reports your portfolio companies send. This repository is its web app, served at [roboinvestor.ai](https://roboinvestor.ai).
 
-A fund's graph holds its portfolios, positions and securities, and the reports its portfolio companies send, shared from RoboLedger or loaded from a holon, a compiled model, or rows read out of a PDF or workbook. When a portfolio company keeps its books on RoboLedger and shares a published report, the holding links through to that company's own reported facts, and public companies' filings come from the SEC repository on the same ontology. The app shows the graph and handles the everyday writes; the rest (instrument terms, current values, loading a report from a file, changing or disposing of a position) goes through your AI agent over MCP, against the same operations.
+A fund's graph holds its portfolios, positions and securities, and the reports its portfolio companies send, shared from RoboLedger or loaded from a holon, a Tavi JSON file, or rows read out of a PDF or workbook. When a portfolio company keeps its books on RoboLedger and shares a published report, the holding links through to that company's own reported facts, and public companies' filings come from the SEC repository on the same ontology. The app shows the graph and handles the everyday writes; the rest (instrument terms, current values, loading a report from a file, changing or disposing of a position) goes through your AI agent over MCP, against the same operations.
 
 ## What it does
 
