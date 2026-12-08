@@ -14,7 +14,8 @@ export default function FinalCTA() {
         <p className="mb-12 text-xl text-gray-300">
           Create an account to read the research and track your fund&apos;s
           positions, or book 20 minutes about putting your portfolio on one
-          graph.
+          graph. Reading research is free with an account; tracking positions
+          needs a RoboInvestor graph, a subscription created at robosystems.ai.
         </p>
         <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
           <Link

@@ -40,7 +40,7 @@ const JOBS = [
   },
   {
     job: 'Describe',
-    does: 'Each instrument and its terms, linked to the company that issued it.',
+    does: 'Each instrument, linked to the company that issued it.',
     tools: ['Create Security', 'Create Issuer'],
   },
   {
@@ -151,7 +151,7 @@ const NODES: {
   {
     id: 'security',
     label: 'Security',
-    sub: 'instrument and terms',
+    sub: 'instrument',
     x: 305,
     y: 196,
     tone: 2,
@@ -380,8 +380,8 @@ export default function InvestorSchemaSection() {
           </h2>
           <p className="mx-auto max-w-3xl text-base text-gray-300 sm:text-lg md:text-xl">
             RoboInvestor runs on RoboSystems, the open-source knowledge graph
-            for finance: your positions and the companies that issue them, read
-            side by side with the public filings.
+            for finance: your positions and the companies that issue them,
+            compared with the public filings in the SEC repository.
           </p>
         </div>
 
@@ -415,7 +415,8 @@ export default function InvestorSchemaSection() {
               <p className="mt-4 text-center text-xs text-gray-400">
                 A position leads to its security and the company behind it, and
                 that company's reports sit on the same concepts as the public
-                filers', so their figures compare line for line.
+                filers' in the SEC repository, a separate graph you add as a
+                second connection, so their figures compare line for line.
               </p>
             </Step>
 

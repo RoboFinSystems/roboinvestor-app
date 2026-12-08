@@ -29,9 +29,9 @@ export default function ContrastSection() {
             >
               RoboLedger
             </a>
-            , they share reports straight into your fund, read side by side with
-            the public filings, and your AI can answer questions about them. A
-            company that isn&apos;t still sends a PDF or a workbook:{' '}
+            , they share reports straight into your fund, and your AI can
+            compare them with the public filings and answer questions about
+            them. A company that isn&apos;t still sends a PDF or a workbook:{' '}
             <Link
               href="/docs/reports-from-a-file"
               className="text-primary-400 hover:text-primary-300 underline"

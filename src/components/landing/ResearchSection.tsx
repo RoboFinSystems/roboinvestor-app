@@ -221,8 +221,8 @@ export default function ResearchSection() {
                     Every number ties back to a filing
                   </div>
                   <p className="text-sm text-gray-400">
-                    No black box. Each figure in the brief traces to the exact
-                    XBRL fact it was pulled from.
+                    No black box. Every figure in the brief comes from a named
+                    SEC filing you can open and check.
                   </p>
                 </div>
               </div>
@@ -237,8 +237,9 @@ export default function ResearchSection() {
                   </div>
                   <p className="text-sm text-gray-400">
                     Subscribe to the SEC repository (14-day trial, no card
-                    needed) and query it in the console, or from Claude, ChatGPT
-                    or any MCP client.
+                    needed) and connect it to Claude, ChatGPT or any MCP client.
+                    The in-app Console and raw queries open with the first
+                    payment.
                   </p>
                 </div>
               </div>
