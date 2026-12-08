@@ -9,7 +9,7 @@ export const fundSpotlights: Spotlight[] = [
     description:
       'Preferred stock, SAFEs, LLC units, and warrants, rolled up by issuer with cost basis and current value. Add a position, re-mark one, or record an exit from your AI chat in one update.',
     bullets: [
-      'LLC units, LP interests, SAFEs, notes, warrants, options, and RSUs. Terms such as liquidation preference, cap, strike, and vesting can be recorded through your AI assistant; the app does not show them yet, and nothing models a waterfall from them.',
+      'LLC units, LP interests, SAFEs, notes, warrants, options, and RSUs. Record liquidation preference, cap, strike, and vesting through your AI assistant; the app does not show them or model a waterfall from them yet.',
       'Holdings grouped by issuer, with cost basis and current value. The value is the mark you record; RoboInvestor does not price positions.',
       'Portfolio changes apply as one envelope: validated up front, rolled back on any failure',
     ],

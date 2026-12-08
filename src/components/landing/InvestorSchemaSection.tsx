@@ -415,8 +415,8 @@ export default function InvestorSchemaSection() {
               <p className="mt-4 text-center text-xs text-gray-400">
                 A position leads to its security and the company behind it, and
                 that company's reports sit on the same concepts as the public
-                filers' in the SEC repository, a separate graph you add as a
-                second connection, so their figures compare line for line.
+                filers' in the SEC repository, so their figures compare line for
+                line.
               </p>
             </Step>
 

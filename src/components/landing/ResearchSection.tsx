@@ -237,9 +237,8 @@ export default function ResearchSection() {
                   </div>
                   <p className="text-sm text-gray-400">
                     Subscribe to the SEC repository (14-day trial, no card
-                    needed) and connect it to Claude, ChatGPT or any MCP client.
-                    The in-app Console and raw queries open with the first
-                    payment.
+                    needed) and ask from Claude, ChatGPT or any MCP client. The
+                    Console opens when your plan starts.
                   </p>
                 </div>
               </div>
