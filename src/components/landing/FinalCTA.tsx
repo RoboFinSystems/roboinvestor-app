@@ -43,6 +43,10 @@ export default function FinalCTA() {
           </a>
         </div>
         <p className="mt-8 text-sm text-gray-500">
+          Research is free to read. A portfolio runs on its own graph, a
+          subscription you start at robosystems.ai.
+        </p>
+        <p className="mt-3 text-sm text-gray-500">
           Building next: positions linked to the ledger, brokerage sync, and
           portfolio analytics.
         </p>

@@ -482,7 +482,8 @@ describe('portfolio page details', () => {
 
     render(<PortfolioPageContent />)
     await screen.findByText('Acme Inc')
-    expect(screen.getByText(/1 of\s+2 marked/)).toBeInTheDocument()
+    // Once on the company's total and once on the fund strip above it.
+    expect(screen.getAllByText(/1 of\s+2 marked/)).toHaveLength(2)
   })
 
   it('shows a failed portfolio create inside the dialog', async () => {

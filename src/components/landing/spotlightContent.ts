@@ -7,9 +7,9 @@ export const fundSpotlights: Spotlight[] = [
     label: 'Portfolio',
     title: 'Every private position, grouped by company',
     description:
-      'Preferred stock, SAFEs, LLC units, and warrants, each with its own terms, rolled up by issuer with cost basis and current value. Add a position, re-mark one, or record an exit from your AI chat in one update.',
+      'Preferred stock, SAFEs, LLC units, and warrants, rolled up by issuer with cost basis and current value. Add a position, re-mark one, or record an exit from your AI chat in one update.',
     bullets: [
-      'LLC units, LP interests, SAFEs, notes, warrants, options, and RSUs, with liquidation preference, cap, strike, and vesting terms recorded on each. Nothing models a waterfall from them yet.',
+      'LLC units, LP interests, SAFEs, notes, warrants, options, and RSUs. Record liquidation preference, cap, strike, and vesting through your AI assistant; the app does not show them or model a waterfall from them yet.',
       'Holdings grouped by issuer, with cost basis and current value. The value is the mark you record; RoboInvestor does not price positions.',
       'Portfolio changes apply as one envelope: validated up front, rolled back on any failure',
     ],
@@ -45,7 +45,7 @@ export const fundSpotlights: Spotlight[] = [
     bullets: [
       "Link a holding to its issuer's graph, and the link resolves when the company shares",
       'You give the company your graph ID and it shares; a sender you did not expect can be blocked',
-      'Statements read side by side with the public filings',
+      'Statements your AI assistant can compare with the public filings',
     ],
     caption: 'Portfolio Reports',
     demo: 'reports',

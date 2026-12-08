@@ -236,7 +236,7 @@ const html = `
 <div class="scene" id="s5"><div class="center">
   <span id="cl">${tile(110, 26)}</span>
   <div class="big grad" id="cu" style="font-size:112px;margin-top:34px">roboinvestor.ai</div>
-  <div id="cn" style="font-size:40px;font-weight:600;margin-top:30px">Their reports, public filings, and your marks in one graph.</div>
+  <div id="cn" style="font-size:40px;font-weight:600;margin-top:30px">Their reports and your marks in one graph, beside the public filings.</div>
   <div id="cw" style="font-size:28px;color:var(--muted);margin-top:26px">Works with Claude, ChatGPT, or any MCP client</div>
   <div id="cd" style="position:absolute;bottom:40px;font-size:18px;color:var(--dim)">Meridian Ventures, Cadence Labs and Halyard Robotics are demo companies. Peers: the latest 10-Ks of Asana, Box and Domo.</div>
 </div></div>

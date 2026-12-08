@@ -39,9 +39,9 @@ export default function HeroSection() {
             </h1>
 
             <p className="mx-auto mt-6 max-w-3xl text-base leading-relaxed text-gray-300 sm:text-lg md:mt-8 md:text-2xl xl:mx-0 xl:mt-6 xl:text-xl">
-              Your portfolio on one knowledge graph: every private position with
-              its terms, your companies&apos; reports, and the public companies
-              you compare them with, every figure traced to where it came from.{' '}
+              Your portfolio on one knowledge graph: every private position and
+              your companies&apos; reports, set against the public companies you
+              compare them with, every figure traced to where it came from.{' '}
               <span className="text-white">
                 Companies share reports straight from their own ledgers, or send
                 a PDF or a workbook that your AI reads in. Either way, you ask

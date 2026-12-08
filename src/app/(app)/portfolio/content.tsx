@@ -40,6 +40,7 @@ import {
   HiViewGrid,
 } from 'react-icons/hi'
 import { parseMoneyToCents, parseQuantity } from './money'
+import { fundTotals } from './totals'
 
 interface Portfolio {
   id: string
@@ -290,6 +291,7 @@ const PortfolioPageContent: FC = function () {
   // cannot pair its id with the new graph.
   const activeSelection =
     selectedPortfolio && selectionGraphId === graphId ? selectedPortfolio : null
+  const totals = fundTotals(holdings)
 
   const loadLinkedEntities = useCallback(async () => {
     if (!graphId) return
@@ -841,6 +843,59 @@ const PortfolioPageContent: FC = function () {
                   </Card>
                 ) : (
                   <div className="space-y-4">
+                    <Card>
+                      <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">
+                        <div>
+                          <dt className="text-xs text-gray-500 dark:text-gray-400">
+                            Positions
+                          </dt>
+                          <dd className="text-lg font-semibold text-gray-900 dark:text-white">
+                            {totals.positions}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-gray-500 dark:text-gray-400">
+                            Cost basis
+                          </dt>
+                          <dd className="text-lg font-semibold text-gray-900 dark:text-white">
+                            {formatCurrency(
+                              totals.costBasis,
+                              activeSelection.base_currency
+                            )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-gray-500 dark:text-gray-400">
+                            Current value
+                          </dt>
+                          <dd className="text-lg font-semibold text-gray-900 dark:text-white">
+                            {totals.currentValue != null
+                              ? formatCurrency(
+                                  totals.currentValue,
+                                  activeSelection.base_currency
+                                )
+                              : '—'}
+                            {totals.currentValue != null &&
+                              totals.markedPositions < totals.positions && (
+                                <span className="ml-1 text-xs font-normal text-gray-500 dark:text-gray-400">
+                                  ({totals.markedPositions} of{' '}
+                                  {totals.positions} marked)
+                                </span>
+                              )}
+                          </dd>
+                        </div>
+                        <div>
+                          <dt className="text-xs text-gray-500 dark:text-gray-400">
+                            Multiple
+                          </dt>
+                          <dd className="text-lg font-semibold text-gray-900 dark:text-white">
+                            {totals.multiple != null
+                              ? `${totals.multiple.toFixed(2)}x`
+                              : '—'}
+                          </dd>
+                        </div>
+                      </dl>
+                    </Card>
                     {holdings.map((h) => (
                       <Card key={h.entity_id}>
                         <div className="space-y-3">
