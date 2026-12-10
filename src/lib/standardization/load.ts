@@ -39,10 +39,16 @@ export interface Company {
   column: CompanyColumn
 }
 
+/** The most companies shown side by side; past this a table stops reading. */
+export const MAX_COMPANIES = 8
+
 export interface Comparison {
   frameworks: InvestorFramework[]
   framework: InvestorFramework | null
   rows: FrameworkRow[]
+  /** Every company standardized into the framework, by name: what can be picked. */
+  available: Array<{ entityId: string; name: string }>
+  /** The companies picked, and only these are read. */
   companies: Company[]
   facts: Record<string, FactNode>
 }
@@ -119,11 +125,13 @@ async function blocks(
 
 /**
  * Everything the comparison table shows for one framework: its lines, and for
- * each company its standardized report, its measures and its adjusted view.
+ * each company picked its standardized report, its measures and its adjusted
+ * view. With no pick, or one that names nobody here, the first few by name.
  */
 export async function loadComparison(
   graphId: string,
-  frameworkId?: string | null
+  frameworkId?: string | null,
+  entityIds?: string[] | null
 ): Promise<Comparison> {
   const [list, reports] = await Promise.all([
     clients.investor.listFrameworks(graphId),
@@ -134,6 +142,7 @@ export async function loadComparison(
     frameworks,
     framework: null,
     rows: [],
+    available: [],
     companies: [],
     facts: {},
   }
@@ -148,10 +157,24 @@ export async function loadComparison(
     frameworks.find((f) => records.some((r) => r.targetTaxonomyId === f.id)) ??
     frameworks[0]
   const metricIds = framework.metricBlocks.map((b) => b.id)
-  const chosen = newestPerCompany(
+  const names = new Map(reportList.map((r) => [r.id, r]))
+  const made = newestPerCompany(
     records.filter((r) => r.targetTaxonomyId === framework.id)
   )
-  const names = new Map(reportList.map((r) => [r.id, r]))
+  const available = made
+    .map((r) => ({
+      entityId: r.entityId,
+      name: names.get(r.reportId)?.entityName ?? r.entityId,
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const asked = new Set(entityIds ?? [])
+  const picked = available.filter((c) => asked.has(c.entityId))
+  const shown = new Set(
+    (picked.length ? picked : available)
+      .slice(0, MAX_COMPANIES)
+      .map((c) => c.entityId)
+  )
+  const chosen = made.filter((r) => shown.has(r.entityId))
 
   const [statements, metrics, loaded] = await Promise.all([
     blocks(
@@ -203,6 +226,7 @@ export async function loadComparison(
     frameworks,
     framework,
     rows: frameworkRows(statements, metrics, itemTypes),
+    available,
     companies,
     facts,
   }

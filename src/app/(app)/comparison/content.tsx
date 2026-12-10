@@ -10,6 +10,7 @@
  */
 
 import { ChecksList } from '@/components/standardization/ChecksList'
+import { CompanyPicker } from '@/components/standardization/CompanyPicker'
 import { ComparisonTable } from '@/components/standardization/ComparisonTable'
 import { MappingSheet } from '@/components/standardization/MappingSheet'
 import { Segmented } from '@/components/standardization/Segmented'
@@ -27,6 +28,7 @@ import {
   useGraphContext,
 } from '@robosystems/core'
 import { Alert, Card } from '@robosystems/core/ui'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HiExclamationCircle, HiRefresh, HiTable } from 'react-icons/hi'
 
@@ -39,8 +41,29 @@ export default function ComparisonContent() {
   const graphId = useInvestorGraph()?.graphId
   const graphsLoading = useGraphContext().state.isLoading
 
+  // The framework and the companies picked live in the address, so a link is
+  // the comparison. Nothing about a pick is saved on the graph.
+  const router = useRouter()
+  const pathname = usePathname()
+  const params = useSearchParams()
+  const frameworkId = params.get('framework')
+  const companiesParam = params.get('companies') ?? ''
+  const setParams = useCallback(
+    (changes: Record<string, string | null>) => {
+      const next = new URLSearchParams(params.toString())
+      for (const [key, value] of Object.entries(changes)) {
+        if (value) next.set(key, value)
+        else next.delete(key)
+      }
+      const query = next.toString()
+      router.replace(query ? `${pathname}?${query}` : pathname, {
+        scroll: false,
+      })
+    },
+    [params, pathname, router]
+  )
+
   const [data, setData] = useState<Comparison | null>(null)
-  const [frameworkId, setFrameworkId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [asOf, setAsOf] = useState<Date | null>(null)
@@ -70,7 +93,11 @@ export default function ComparisonContent() {
       if (!quiet) setIsLoading(true)
       lastLoad.current = Date.now()
       try {
-        const result = await loadComparison(graphId, frameworkId)
+        const result = await loadComparison(
+          graphId,
+          frameworkId,
+          companiesParam ? companiesParam.split(',') : null
+        )
         if (seq !== loadSeq.current) return
         setData(result)
         setError(null)
@@ -87,7 +114,7 @@ export default function ComparisonContent() {
         if (seq === loadSeq.current) setIsLoading(false)
       }
     },
-    [graphId, graphsLoading, frameworkId]
+    [graphId, graphsLoading, frameworkId, companiesParam]
   )
 
   useEffect(() => {
@@ -203,7 +230,10 @@ export default function ComparisonContent() {
                 <span className="sr-only">Framework</span>
                 <select
                   value={data.framework.id}
-                  onChange={(e) => setFrameworkId(e.target.value)}
+                  onChange={(e) =>
+                    // Another framework has its own companies.
+                    setParams({ framework: e.target.value, companies: null })
+                  }
                   className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-800"
                 >
                   {data.frameworks.map((f) => (
@@ -213,6 +243,13 @@ export default function ComparisonContent() {
                   ))}
                 </select>
               </label>
+            )}
+            {data.available.length > 1 && (
+              <CompanyPicker
+                available={data.available}
+                selected={companies.map((c) => c.entityId)}
+                onApply={(ids) => setParams({ companies: ids.join(',') })}
+              />
             )}
             <span className="flex-1" />
             {view === 'comparison' && years > 1 && (

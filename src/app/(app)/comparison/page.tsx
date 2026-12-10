@@ -1,6 +1,7 @@
 'use client'
 import { useUser } from '@robosystems/core'
 import { Spinner } from '@robosystems/core/ui-components'
+import { Suspense } from 'react'
 import ComparisonContent from './content'
 
 export default function ComparisonPage() {
@@ -10,5 +11,11 @@ export default function ComparisonPage() {
     return <Spinner size="xl" fullScreen />
   }
 
-  return <ComparisonContent />
+  // The page reads its pick from the address, which Next requires behind a
+  // Suspense boundary.
+  return (
+    <Suspense fallback={<Spinner size="xl" fullScreen />}>
+      <ComparisonContent />
+    </Suspense>
+  )
 }

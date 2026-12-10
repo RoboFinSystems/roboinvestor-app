@@ -1,5 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { findStandardized, loadChecks, loadComparison } from '../load'
+import {
+  findStandardized,
+  loadChecks,
+  loadComparison,
+  MAX_COMPANIES,
+} from '../load'
 
 const investor = vi.hoisted(() => ({
   listFrameworks: vi.fn(),
@@ -169,6 +174,56 @@ describe('loadComparison', () => {
     expect(acme.sourceReportName).toBe('rpt-src')
     expect(acme.column.byPeriod['2024-12-31']['fw:Revenue']).toBe('f-acme')
     expect(result.facts['f-beta'].value).toBe(5e6)
+  })
+})
+
+describe('loadComparison with a pick', () => {
+  const many = Array.from({ length: 10 }, (_, i) => `ent-${i}`)
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    investor.listFrameworks.mockResolvedValue({ frameworks: [framework] })
+    investor.getAdjustedReport.mockResolvedValue(null)
+    ledger.getInformationBlock.mockResolvedValue(incomeBlock)
+    ledger.listReports.mockResolvedValue(
+      many.map((id, i) => report(`rpt-${id}`, 'uploaded', `Company ${i}`))
+    )
+    investor.getStandardization.mockImplementation((_g: string, id: string) =>
+      Promise.resolve(
+        record(id, id.replace('rpt-', ''), '2024-12-31', `${id}-src`)
+      )
+    )
+    ledger.getReportPackage.mockImplementation((_g: string, id: string) =>
+      Promise.resolve(packageFor(`f-${id}`, '2024-12-31'))
+    )
+  })
+
+  it('lists every company and reads only the ones picked', async () => {
+    const result = await loadComparison('kg-fund', null, ['ent-7', 'ent-2'])
+
+    expect(result.available).toHaveLength(10)
+    expect(result.companies.map((c) => c.entityId)).toEqual(['ent-2', 'ent-7'])
+    expect(ledger.getReportPackage).toHaveBeenCalledTimes(2)
+  })
+
+  it('shows the first few by name when nothing is picked', async () => {
+    const result = await loadComparison('kg-fund')
+
+    expect(result.companies).toHaveLength(MAX_COMPANIES)
+    expect(result.companies[0].name).toBe('Company 0')
+    expect(ledger.getReportPackage).toHaveBeenCalledTimes(MAX_COMPANIES)
+  })
+
+  it('falls back to the default when the pick names nobody here', async () => {
+    const result = await loadComparison('kg-fund', null, ['ent-gone'])
+
+    expect(result.companies).toHaveLength(MAX_COMPANIES)
+  })
+
+  it('never reads more than the cap, however long the pick', async () => {
+    const result = await loadComparison('kg-fund', null, many)
+
+    expect(result.companies).toHaveLength(MAX_COMPANIES)
   })
 })
 
