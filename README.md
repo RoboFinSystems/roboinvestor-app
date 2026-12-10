@@ -79,7 +79,7 @@ Shared components come from [`@robosystems/core`](https://www.npmjs.com/package/
 
 ## Documentation
 
-- **Product docs**: [roboinvestor.ai/docs](https://roboinvestor.ai/docs): portfolio, reports you receive, reports from a file, research
+- **Product docs**: [roboinvestor.ai/docs](https://roboinvestor.ai/docs): portfolio, reports you receive, reports from a file, your own framework, research
 - **Technical docs**: [robosystems.ai/docs/technical](https://robosystems.ai/docs/technical). For this app: [RoboInvestor Operations](https://robosystems.ai/docs/technical/roboinvestor-operations) · [Shared Repositories](https://robosystems.ai/docs/technical/shared-repositories) · [AI Operators & MCP](https://robosystems.ai/docs/technical/ai-operators-and-mcp)
 - **API reference**: [robosystems.ai/docs/api](https://robosystems.ai/docs/api)
 
