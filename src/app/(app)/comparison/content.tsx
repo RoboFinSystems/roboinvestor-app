@@ -48,6 +48,7 @@ export default function ComparisonContent() {
   const params = useSearchParams()
   const frameworkId = params.get('framework')
   const companiesParam = params.get('companies') ?? ''
+  const reportsParam = params.get('reports') ?? ''
   const setParams = useCallback(
     (changes: Record<string, string | null>) => {
       const next = new URLSearchParams(params.toString())
@@ -96,7 +97,8 @@ export default function ComparisonContent() {
         const result = await loadComparison(
           graphId,
           frameworkId,
-          companiesParam ? companiesParam.split(',') : null
+          companiesParam ? companiesParam.split(',') : null,
+          reportsParam ? reportsParam.split(',') : null
         )
         if (seq !== loadSeq.current) return
         setData(result)
@@ -114,7 +116,7 @@ export default function ComparisonContent() {
         if (seq === loadSeq.current) setIsLoading(false)
       }
     },
-    [graphId, graphsLoading, frameworkId, companiesParam]
+    [graphId, graphsLoading, frameworkId, companiesParam, reportsParam]
   )
 
   useEffect(() => {
@@ -137,10 +139,24 @@ export default function ComparisonContent() {
     [received, data]
   )
 
+  // A column shows the company's newest report unless the address names
+  // another; choosing the newest again takes the company out of the address.
+  const showReport = useCallback(
+    (company: Company, reportId: string) => {
+      const own = new Set(company.reports.map((r) => r.reportId))
+      const kept = (reportsParam ? reportsParam.split(',') : []).filter(
+        (id) => !own.has(id)
+      )
+      if (reportId !== company.reports[0]?.reportId) kept.push(reportId)
+      setParams({ reports: kept.join(',') || null })
+    },
+    [reportsParam, setParams]
+  )
+
   const pick = useCallback(
     (id: string, company: Company) => {
       setPicked({ id, company })
-      if (!graphId || !data) return
+      if (!graphId || !data || company.sourceMissing) return
       const reportId = company.sourceReportId
       if (receivedReports.current.has(reportId)) return
       if (!missingSources(data.facts, id).length) return
@@ -232,7 +248,11 @@ export default function ComparisonContent() {
                   value={data.framework.id}
                   onChange={(e) =>
                     // Another framework has its own companies.
-                    setParams({ framework: e.target.value, companies: null })
+                    setParams({
+                      framework: e.target.value,
+                      companies: null,
+                      reports: null,
+                    })
                   }
                   className="rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-800"
                 >
@@ -300,6 +320,7 @@ export default function ComparisonContent() {
                   adjusted={adjusted}
                   pickedId={picked?.id ?? null}
                   onPick={pick}
+                  onReport={showReport}
                 />
                 {adjusted && (
                   <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">

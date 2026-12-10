@@ -14,6 +14,8 @@ interface ComparisonTableProps {
   adjusted: boolean
   pickedId: string | null
   onPick: (factId: string, company: Company) => void
+  /** Show another of a company's standardized reports in its column. */
+  onReport?: (company: Company, reportId: string) => void
 }
 
 /**
@@ -28,6 +30,7 @@ export function ComparisonTable({
   adjusted,
   pickedId,
   onPick,
+  onReport,
 }: ComparisonTableProps) {
   const cellFor = (row: FrameworkRow, company: Company) => {
     const period = company.column.periods[year]
@@ -63,6 +66,30 @@ export function ComparisonTable({
                   {year === 0 && (
                     <span className="block text-xs font-normal whitespace-nowrap text-gray-500 dark:text-gray-400">
                       checks {company.checks[0]}/{company.checks[1]}
+                    </span>
+                  )}
+                  {onReport && company.reports.length > 1 && (
+                    <select
+                      aria-label={`Report shown for ${company.name}`}
+                      value={company.reportId}
+                      onChange={(e) => onReport(company, e.target.value)}
+                      className="mt-0.5 ml-auto block rounded border border-gray-200 bg-white py-0.5 pr-6 pl-1 text-xs font-normal text-gray-700 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300"
+                    >
+                      {company.reports.map((r) => (
+                        <option key={r.reportId} value={r.reportId}>
+                          {r.periodEnd
+                            ? `report to ${r.periodEnd.slice(0, 10)}`
+                            : 'report, undated'}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                  {company.sourceMissing && (
+                    <span
+                      className="block text-xs font-normal whitespace-nowrap text-amber-700 dark:text-amber-400"
+                      title="The report this was made from was replaced or deleted since; these are the values as they were made"
+                    >
+                      source replaced
                     </span>
                   )}
                   <span

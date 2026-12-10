@@ -121,8 +121,10 @@ const acme: Company = {
   entityId: 'ent-acme',
   name: 'Acme, Inc.',
   reportId: 'rpt-std',
+  reports: [{ reportId: 'rpt-std', periodEnd: '2024-12-31' }],
   sourceReportId: 'rpt-src',
   sourceReportName: 'Acme annual report 2024',
+  sourceMissing: false,
   mappingId: 'map-acme',
   mappingVersion: 3,
   mappingReviewed: false,
@@ -211,6 +213,53 @@ describe('ComparisonTable', () => {
   })
 })
 
+describe('ComparisonTable with more than one report for a company', () => {
+  const twoReports: Company = {
+    ...acme,
+    reports: [
+      { reportId: 'rpt-std', periodEnd: '2024-12-31' },
+      { reportId: 'rpt-std-22', periodEnd: '2022-12-31' },
+    ],
+  }
+  const table = (company: Company, onReport = vi.fn()) => {
+    render(
+      <ComparisonTable
+        rows={rows}
+        companies={[company]}
+        facts={facts}
+        year={0}
+        adjusted={false}
+        pickedId={null}
+        onPick={vi.fn()}
+        onReport={onReport}
+      />
+    )
+    return onReport
+  }
+
+  it('offers the other report, and says which one was chosen', () => {
+    const onReport = table(twoReports)
+    const select = screen.getByRole('combobox', {
+      name: 'Report shown for Acme, Inc.',
+    })
+    expect(select).toHaveValue('rpt-std')
+    fireEvent.change(select, { target: { value: 'rpt-std-22' } })
+    expect(onReport).toHaveBeenCalledWith(twoReports, 'rpt-std-22')
+  })
+
+  it('offers nothing when the company has one report', () => {
+    table(acme)
+    expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('marks a column whose received report is gone', () => {
+    table({ ...acme, sourceMissing: true })
+    expect(
+      screen.getByRole('columnheader', { name: /Acme/ })
+    ).toHaveTextContent('source replaced')
+  })
+})
+
 describe('Trail', () => {
   it('asks for a number before anything is chosen', () => {
     render(<Trail facts={facts} rootId={null} company={null} loading={false} />)
@@ -256,6 +305,20 @@ describe('Trail', () => {
     render(<Trail facts={facts} rootId="f-rev" company={acme} loading />)
     expect(
       screen.getByText('Reading the report as received…')
+    ).toBeInTheDocument()
+  })
+
+  it('says the trail stops when the received report is gone', () => {
+    render(
+      <Trail
+        facts={facts}
+        rootId="f-rev"
+        company={{ ...acme, sourceMissing: true }}
+        loading={false}
+      />
+    )
+    expect(
+      screen.getByText(/was replaced or deleted since/)
     ).toBeInTheDocument()
   })
 })
@@ -384,6 +447,7 @@ describe('MappingSheet', () => {
     expect(loadMapping).toHaveBeenCalledWith('kg-fund', {
       mappingId: 'map-acme',
       sourceReportId: 'rpt-src',
+      sourceMissing: false,
     })
     expect(
       screen.getByText(/Checks held by year: 2024: 1\/2/)

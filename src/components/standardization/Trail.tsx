@@ -191,6 +191,13 @@ export function Trail({ facts, rootId, company, loading }: TrailProps) {
                 Reading the report as received…
               </p>
             )}
+            {company?.sourceMissing && (
+              <p className="mt-2 text-xs text-amber-700 dark:text-amber-400">
+                The report this was made from was replaced or deleted since.
+                These values stand as they were made, and the trail stops at the
+                framework lines.
+              </p>
+            )}
           </>
         )}
       </section>

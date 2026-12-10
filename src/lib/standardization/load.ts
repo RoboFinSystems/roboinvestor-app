@@ -10,7 +10,6 @@ import type {
   InvestorReportMapping,
   InvestorStandardization,
 } from '@robosystems/client/investor'
-import type { ReportListItem } from '@robosystems/client/ledger'
 import { clients } from '@robosystems/core'
 import type { BlockLike, CompanyColumn, FactNode, FrameworkRow } from './model'
 import {
@@ -21,14 +20,27 @@ import {
   itemTypesOf,
 } from './model'
 
+/** A standardized report a company has in a framework, by the period it states. */
+export interface ReportChoice {
+  reportId: string
+  periodEnd: string | null
+}
+
 export interface Company {
   entityId: string
   name: string
   /** The standardized report: the company in the framework's names. */
   reportId: string
+  /** Every standardized report the company has in this framework, newest first. */
+  reports: ReportChoice[]
   /** The report as the company sent it. */
   sourceReportId: string
   sourceReportName: string | null
+  /**
+   * The received report was replaced or deleted since. The standardized values
+   * stand as they were made; the trail cannot reach past them.
+   */
+  sourceMissing: boolean
   mappingId: string
   mappingVersion: number
   mappingReviewed: boolean
@@ -53,57 +65,61 @@ export interface Comparison {
   facts: Record<string, FactNode>
 }
 
-/**
- * Which of these reports were made by standardization, by report id.
- *
- * No read lists a framework's standardized reports yet, so each received
- * report is asked. A report that was not standardized answers null; a server
- * that predates the read answers with an error, which reads as "none".
- */
-export async function findStandardized(
-  graphId: string,
-  reports: ReportListItem[]
-): Promise<Map<string, InvestorStandardization>> {
-  const candidates = reports.filter((r) => r.origin === 'uploaded')
-  const answers = await Promise.all(
-    candidates.map((r) =>
-      clients.investor.getStandardization(graphId, r.id).catch(() => null)
-    )
-  )
-  const found = new Map<string, InvestorStandardization>()
-  answers.forEach((answer, i) => {
-    if (answer) found.set(candidates[i].id, answer)
-  })
-  return found
-}
-
-/** A standardization record that names everything the comparison follows. */
-type Made = InvestorStandardization & {
+/** A standardized report as its mapping names it. */
+export interface Made {
   reportId: string
   entityId: string
-  sourceReportId: string
-  mappingId: string
-  mappingVersion: number
+  entityName: string | null
   targetTaxonomyId: string
+  mappingId: string
+  sourceReportId: string | null
+  periodEnd: string | null
 }
 
-const isMade = (record: InvestorStandardization): record is Made =>
-  !!record.reportId &&
-  !!record.entityId &&
-  !!record.sourceReportId &&
-  !!record.mappingId &&
-  !!record.targetTaxonomyId &&
-  record.mappingVersion != null
+/**
+ * Every standardized report in the graph, from the mappings that made them:
+ * one read, however many reports the graph holds.
+ */
+export async function listStandardized(graphId: string): Promise<Made[]> {
+  const list = await clients.investor.listReportMappings(graphId)
+  return (list?.mappings ?? []).flatMap((mapping) =>
+    (mapping.standardizedReports ?? []).map((made) => ({
+      reportId: made.reportId,
+      entityId: mapping.entityId,
+      entityName: mapping.entityName ?? null,
+      targetTaxonomyId: mapping.targetTaxonomyId,
+      mappingId: mapping.mappingId,
+      sourceReportId: made.sourceReportId ?? null,
+      periodEnd: made.periodEnd ? String(made.periodEnd) : null,
+    }))
+  )
+}
 
-/** One standardized report per company: the one stating the newest period. */
-function newestPerCompany(records: Made[]): Made[] {
-  const newest = new Map<string, Made>()
-  for (const record of records) {
-    const held = newest.get(record.entityId)
-    if (!held || String(record.periodEnd) > String(held.periodEnd))
-      newest.set(record.entityId, record)
+/**
+ * Which reports were made by standardization, by report id. For a page that
+ * only marks them: a read that fails, or a server that predates it, reads as
+ * "none" and the page shows its reports unmarked.
+ */
+export async function findStandardized(
+  graphId: string
+): Promise<Map<string, Made>> {
+  const made = await listStandardized(graphId).catch(() => [])
+  return new Map(made.map((m) => [m.reportId, m]))
+}
+
+/** Each company's standardized reports, newest period first. */
+function byCompany(made: Made[]): Map<string, Made[]> {
+  const grouped = new Map<string, Made[]>()
+  for (const report of made) {
+    const held = grouped.get(report.entityId)
+    if (held) held.push(report)
+    else grouped.set(report.entityId, [report])
   }
-  return [...newest.values()]
+  for (const reports of grouped.values())
+    reports.sort((a, b) =>
+      String(b.periodEnd ?? '').localeCompare(String(a.periodEnd ?? ''))
+    )
+  return grouped
 }
 
 async function blocks(
@@ -127,14 +143,18 @@ async function blocks(
  * Everything the comparison table shows for one framework: its lines, and for
  * each company picked its standardized report, its measures and its adjusted
  * view. With no pick, or one that names nobody here, the first few by name.
+ * A company shows its newest standardized report unless `reportIds` names
+ * another of its own.
  */
 export async function loadComparison(
   graphId: string,
   frameworkId?: string | null,
-  entityIds?: string[] | null
+  entityIds?: string[] | null,
+  reportIds?: string[] | null
 ): Promise<Comparison> {
-  const [list, reports] = await Promise.all([
+  const [list, all, reports] = await Promise.all([
     clients.investor.listFrameworks(graphId),
+    listStandardized(graphId),
     clients.ledger.listReports(graphId),
   ])
   const frameworks = list?.frameworks ?? []
@@ -148,33 +168,37 @@ export async function loadComparison(
   }
   if (!frameworks.length) return empty
 
-  const reportList = reports ?? []
-  const standardized = await findStandardized(graphId, reportList)
-  const records = [...standardized.values()].filter(isMade)
   // The framework asked for; otherwise the first one anything was made in.
   const framework =
     frameworks.find((f) => f.id === frameworkId) ??
-    frameworks.find((f) => records.some((r) => r.targetTaxonomyId === f.id)) ??
+    frameworks.find((f) => all.some((r) => r.targetTaxonomyId === f.id)) ??
     frameworks[0]
   const metricIds = framework.metricBlocks.map((b) => b.id)
-  const names = new Map(reportList.map((r) => [r.id, r]))
-  const made = newestPerCompany(
-    records.filter((r) => r.targetTaxonomyId === framework.id)
-  )
-  const available = made
-    .map((r) => ({
-      entityId: r.entityId,
-      name: names.get(r.reportId)?.entityName ?? r.entityId,
-    }))
+  const names = new Map((reports ?? []).map((r) => [r.id, r]))
+  const made = byCompany(all.filter((r) => r.targetTaxonomyId === framework.id))
+  const nameOf = (entityId: string): string => {
+    const held = made.get(entityId) ?? []
+    return (
+      held[0]?.entityName ??
+      names.get(held[0]?.reportId ?? '')?.entityName ??
+      entityId
+    )
+  }
+  const available = [...made.keys()]
+    .map((entityId) => ({ entityId, name: nameOf(entityId) }))
     .sort((a, b) => a.name.localeCompare(b.name))
   const asked = new Set(entityIds ?? [])
   const picked = available.filter((c) => asked.has(c.entityId))
-  const shown = new Set(
-    (picked.length ? picked : available)
-      .slice(0, MAX_COMPANIES)
-      .map((c) => c.entityId)
-  )
-  const chosen = made.filter((r) => shown.has(r.entityId))
+  const shown = (picked.length ? picked : available).slice(0, MAX_COMPANIES)
+  const askedReports = new Set(reportIds ?? [])
+  const chosen = shown.map(({ entityId, name }) => {
+    const held = made.get(entityId) ?? []
+    return {
+      name,
+      held,
+      report: held.find((r) => askedReports.has(r.reportId)) ?? held[0],
+    }
+  })
 
   const [statements, metrics, loaded] = await Promise.all([
     blocks(
@@ -183,16 +207,17 @@ export async function loadComparison(
     ),
     blocks(graphId, metricIds),
     Promise.all(
-      chosen.map(async (record) => {
-        const [pkg, own, adjusted] = await Promise.all([
-          clients.ledger.getReportPackage(graphId, record.reportId),
-          blocks(graphId, metricIds, record.entityId),
+      chosen.map(async ({ name, held, report }) => {
+        const [record, pkg, own, adjusted] = await Promise.all([
+          clients.investor.getStandardization(graphId, report.reportId),
+          clients.ledger.getReportPackage(graphId, report.reportId),
+          blocks(graphId, metricIds, report.entityId),
           // A company with no adjustments has no adjusted view to read.
           clients.investor
-            .getAdjustedReport(graphId, record.reportId)
+            .getAdjustedReport(graphId, report.reportId)
             .catch(() => null),
         ])
-        return { record, pkg, own, adjusted }
+        return { name, held, report, record, pkg, own, adjusted }
       })
     ),
   ])
@@ -200,28 +225,33 @@ export async function loadComparison(
   const facts: Record<string, FactNode> = {}
   const itemTypes: Record<string, string | null> = {}
   const companies: Company[] = []
-  for (const { record, pkg, own, adjusted } of loaded) {
-    if (!pkg) continue
+  for (const { name, held, report, record, pkg, own, adjusted } of loaded) {
+    // A report deleted between the two reads has nothing to show.
+    if (!pkg || !record) continue
     const indexed = indexStandardized(pkg, own)
     if (adjusted) applyAdjusted(indexed.column, indexed.facts, adjusted)
     Object.assign(facts, indexed.facts)
     own.forEach((block) => Object.assign(itemTypes, itemTypesOf(block)))
-    const report = names.get(record.reportId)
+    const sourceReportId = record.sourceReportId ?? report.sourceReportId ?? ''
     companies.push({
-      entityId: record.entityId,
-      name: report?.entityName ?? record.entityId,
-      reportId: record.reportId,
-      sourceReportId: record.sourceReportId,
-      sourceReportName: names.get(record.sourceReportId)?.name ?? null,
-      mappingId: record.mappingId,
-      mappingVersion: record.mappingVersion,
+      entityId: report.entityId,
+      name,
+      reportId: report.reportId,
+      reports: held.map((r) => ({
+        reportId: r.reportId,
+        periodEnd: r.periodEnd,
+      })),
+      sourceReportId,
+      sourceReportName: names.get(sourceReportId)?.name ?? null,
+      sourceMissing: !!record.sourceMissing || !sourceReportId,
+      mappingId: record.mappingId ?? report.mappingId,
+      mappingVersion: record.mappingVersion ?? 0,
       mappingReviewed: record.mappingStatus === 'reviewed',
       checks: [record.checks.filter((c) => c.ok).length, record.checks.length],
       left: record.left,
       column: indexed.column,
     })
   }
-  companies.sort((a, b) => a.name.localeCompare(b.name))
   return {
     frameworks,
     framework,
@@ -241,14 +271,20 @@ export async function loadReceivedFacts(
   return pkg ? indexReceived(pkg) : {}
 }
 
-/** A company's mapping with its values and checks against the received report. */
+/**
+ * A company's mapping with its values and checks against the received report.
+ * With the received report gone there is nothing to run it against, so the
+ * mapping comes back as its rules alone.
+ */
 export function loadMapping(
   graphId: string,
-  company: Pick<Company, 'mappingId' | 'sourceReportId'>
+  company: Pick<Company, 'mappingId' | 'sourceReportId' | 'sourceMissing'>
 ): Promise<InvestorReportMapping | null> {
-  return clients.investor.getReportMapping(graphId, company.mappingId, {
-    reportId: company.sourceReportId,
-  })
+  return clients.investor.getReportMapping(
+    graphId,
+    company.mappingId,
+    company.sourceMissing ? undefined : { reportId: company.sourceReportId }
+  )
 }
 
 export interface CompanyChecks {
@@ -266,10 +302,13 @@ export function loadChecks(
 ): Promise<CompanyChecks[]> {
   return Promise.all(
     companies.map((company) =>
-      clients.investor
-        .getCheckDispositions(graphId, company.sourceReportId)
-        .then((result) => ({ company, result, failed: false }))
-        .catch(() => ({ company, result: null, failed: true }))
+      // A received report that is gone has no totals left to read.
+      company.sourceMissing
+        ? Promise.resolve({ company, result: null, failed: false })
+        : clients.investor
+            .getCheckDispositions(graphId, company.sourceReportId)
+            .then((result) => ({ company, result, failed: false }))
+            .catch(() => ({ company, result: null, failed: true }))
     )
   )
 }

@@ -3,11 +3,14 @@ import {
   findStandardized,
   loadChecks,
   loadComparison,
+  loadMapping,
   MAX_COMPANIES,
 } from '../load'
 
 const investor = vi.hoisted(() => ({
   listFrameworks: vi.fn(),
+  listReportMappings: vi.fn(),
+  getReportMapping: vi.fn(),
   getStandardization: vi.fn(),
   getAdjustedReport: vi.fn(),
   getCheckDispositions: vi.fn(),
@@ -52,6 +55,34 @@ const record = (
   left: [],
 })
 
+/** The mappings as the list reads them: each names the reports it made. */
+const mappingsOf = (
+  records: Array<ReturnType<typeof record>>,
+  named: Record<string, string> = names
+) => {
+  const byEntity = new Map<string, Array<ReturnType<typeof record>>>()
+  for (const r of records)
+    byEntity.set(r.entityId, [...(byEntity.get(r.entityId) ?? []), r])
+  return {
+    mappings: [...byEntity.entries()].map(([entityId, made]) => ({
+      mappingId: `map-${entityId}`,
+      entityId,
+      entityName: named[entityId] ?? `Company ${entityId.replace('ent-', '')}`,
+      targetTaxonomyId: 'tax-fw',
+      standardizedReports: made.map((r) => ({
+        reportId: r.reportId,
+        sourceReportId: r.sourceReportId,
+        periodEnd: r.periodEnd,
+        mappingVersion: r.mappingVersion,
+      })),
+    })),
+  }
+}
+const names: Record<string, string> = {
+  'ent-1': 'Acme, Inc.',
+  'ent-2': 'Beta S.A.',
+}
+
 const incomeBlock = {
   blockType: 'income_statement',
   elements: [{ id: 'e-rev', qname: 'fw:Revenue', name: 'Revenue' }],
@@ -82,27 +113,37 @@ const packageFor = (factId: string, periodEnd: string) => ({
 describe('findStandardized', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('asks only reports loaded as files, and reads an error as none', async () => {
-    investor.getStandardization.mockImplementation((_g: string, id: string) =>
-      id === 'rpt-std'
-        ? Promise.resolve(record('rpt-std', 'ent-1', '2024-12-31', 'rpt-src'))
-        : id === 'rpt-old-server'
-          ? Promise.reject(new Error('Cannot query field "standardization"'))
-          : Promise.resolve(null)
+  it('names every standardized report from one read of the mappings', async () => {
+    investor.listReportMappings.mockResolvedValue(
+      mappingsOf([
+        record('rpt-std-23', 'ent-1', '2023-12-31', 'rpt-src-23'),
+        record('rpt-std-24', 'ent-1', '2024-12-31', 'rpt-src-24'),
+        record('rpt-b-std', 'ent-2', '2024-06-30', 'rpt-b-src'),
+      ])
     )
-    const found = await findStandardized('kg-fund', [
-      report('rpt-std', 'uploaded'),
-      report('rpt-src', 'uploaded'),
-      report('rpt-old-server', 'uploaded'),
-      report('rpt-shared', 'shared'),
-    ] as never)
 
-    expect([...found.keys()]).toEqual(['rpt-std'])
-    expect(investor.getStandardization).toHaveBeenCalledTimes(3)
-    expect(investor.getStandardization).not.toHaveBeenCalledWith(
-      'kg-fund',
-      'rpt-shared'
+    const found = await findStandardized('kg-fund')
+
+    expect([...found.keys()]).toEqual(['rpt-std-23', 'rpt-std-24', 'rpt-b-std'])
+    expect(found.get('rpt-b-std')).toMatchObject({
+      entityId: 'ent-2',
+      targetTaxonomyId: 'tax-fw',
+      sourceReportId: 'rpt-b-src',
+    })
+    expect(investor.listReportMappings).toHaveBeenCalledTimes(1)
+    expect(investor.getStandardization).not.toHaveBeenCalled()
+  })
+
+  it('reads a failed read, or a server without the field, as none', async () => {
+    investor.listReportMappings.mockRejectedValue(
+      new Error('Cannot query field "standardizedReports"')
     )
+    expect((await findStandardized('kg-fund')).size).toBe(0)
+
+    investor.listReportMappings.mockResolvedValue({
+      mappings: [{ mappingId: 'map-1', entityId: 'ent-1' }],
+    })
+    expect((await findStandardized('kg-fund')).size).toBe(0)
   })
 })
 
@@ -123,6 +164,7 @@ describe('loadComparison', () => {
   it('is empty, and asks nothing more, when the graph has no framework', async () => {
     investor.listFrameworks.mockResolvedValue({ frameworks: [] })
     ledger.listReports.mockResolvedValue([report('rpt-1', 'uploaded')])
+    investor.listReportMappings.mockResolvedValue({ mappings: [] })
 
     const result = await loadComparison('kg-fund')
 
@@ -138,11 +180,14 @@ describe('loadComparison', () => {
       report('rpt-src', 'uploaded'),
       report('rpt-b-std', 'uploaded', 'Beta S.A.'),
     ])
-    const records: Record<string, unknown> = {
+    const records: Record<string, ReturnType<typeof record>> = {
       'rpt-std-23': record('rpt-std-23', 'ent-1', '2023-12-31', 'rpt-src'),
       'rpt-std-24': record('rpt-std-24', 'ent-1', '2024-12-31', 'rpt-src'),
       'rpt-b-std': record('rpt-b-std', 'ent-2', '2024-06-30', 'rpt-b-src'),
     }
+    investor.listReportMappings.mockResolvedValue(
+      mappingsOf(Object.values(records) as never)
+    )
     investor.getStandardization.mockImplementation((_g: string, id: string) =>
       Promise.resolve(records[id] ?? null)
     )
@@ -168,12 +213,74 @@ describe('loadComparison', () => {
       'kg-fund',
       'rpt-std-23'
     )
+    // Only the reports shown are asked about, not every report in the graph.
+    expect(investor.getStandardization).toHaveBeenCalledTimes(2)
     const acme = result.companies[0]
+    expect(acme.reports).toEqual([
+      { reportId: 'rpt-std-24', periodEnd: '2024-12-31' },
+      { reportId: 'rpt-std-23', periodEnd: '2023-12-31' },
+    ])
+    expect(acme.sourceMissing).toBe(false)
     expect(acme.checks).toEqual([1, 2])
     expect(acme.mappingReviewed).toBe(false)
     expect(acme.sourceReportName).toBe('rpt-src')
     expect(acme.column.byPeriod['2024-12-31']['fw:Revenue']).toBe('f-acme')
     expect(result.facts['f-beta'].value).toBe(5e6)
+  })
+
+  it("shows another of a company's reports when the address names it", async () => {
+    ledger.listReports.mockResolvedValue([])
+    const records: Record<string, ReturnType<typeof record>> = {
+      'rpt-std-23': record('rpt-std-23', 'ent-1', '2023-12-31', 'rpt-src-23'),
+      'rpt-std-24': record('rpt-std-24', 'ent-1', '2024-12-31', 'rpt-src-24'),
+      'rpt-b-std': record('rpt-b-std', 'ent-2', '2024-06-30', 'rpt-b-src'),
+    }
+    investor.listReportMappings.mockResolvedValue(
+      mappingsOf(Object.values(records))
+    )
+    investor.getStandardization.mockImplementation((_g: string, id: string) =>
+      Promise.resolve(records[id] ?? null)
+    )
+    ledger.getReportPackage.mockImplementation((_g: string, id: string) =>
+      Promise.resolve(packageFor(`f-${id}`, records[id].periodEnd))
+    )
+
+    // A report id that belongs to nobody here changes nothing.
+    const result = await loadComparison('kg-fund', null, null, [
+      'rpt-std-23',
+      'rpt-gone',
+    ])
+
+    expect(result.companies.map((c) => c.reportId)).toEqual([
+      'rpt-std-23',
+      'rpt-b-std',
+    ])
+    expect(result.companies[0].sourceReportId).toBe('rpt-src-23')
+    expect(result.companies[0].reports).toHaveLength(2)
+  })
+
+  it('marks a company whose received report is gone', async () => {
+    ledger.listReports.mockResolvedValue([])
+    const made = record('rpt-std', 'ent-1', '2024-12-31', 'rpt-src')
+    investor.listReportMappings.mockResolvedValue(mappingsOf([made]))
+    investor.getStandardization.mockResolvedValue({
+      ...made,
+      sourceMissing: true,
+    })
+    ledger.getReportPackage.mockResolvedValue(
+      packageFor('f-acme', '2024-12-31')
+    )
+
+    const result = await loadComparison('kg-fund')
+
+    expect(result.companies[0].sourceMissing).toBe(true)
+  })
+
+  it('fails loudly when the mappings cannot be read', async () => {
+    ledger.listReports.mockResolvedValue([])
+    investor.listReportMappings.mockRejectedValue(new Error('timed out'))
+
+    await expect(loadComparison('kg-fund')).rejects.toThrow('timed out')
   })
 })
 
@@ -185,8 +292,14 @@ describe('loadComparison with a pick', () => {
     investor.listFrameworks.mockResolvedValue({ frameworks: [framework] })
     investor.getAdjustedReport.mockResolvedValue(null)
     ledger.getInformationBlock.mockResolvedValue(incomeBlock)
-    ledger.listReports.mockResolvedValue(
-      many.map((id, i) => report(`rpt-${id}`, 'uploaded', `Company ${i}`))
+    ledger.listReports.mockResolvedValue([])
+    investor.listReportMappings.mockResolvedValue(
+      mappingsOf(
+        many.map((id) =>
+          record(`rpt-${id}`, id, '2024-12-31', `rpt-${id}-src`)
+        ),
+        {}
+      )
     )
     investor.getStandardization.mockImplementation((_g: string, id: string) =>
       Promise.resolve(
@@ -224,6 +337,30 @@ describe('loadComparison with a pick', () => {
     const result = await loadComparison('kg-fund', null, many)
 
     expect(result.companies).toHaveLength(MAX_COMPANIES)
+  })
+})
+
+describe('with the received report gone', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('reads the mapping as its rules alone, and asks for no checks', async () => {
+    investor.getReportMapping.mockResolvedValue({ rules: [] })
+    await loadMapping('kg-fund', {
+      mappingId: 'map-1',
+      sourceReportId: 'rpt-gone',
+      sourceMissing: true,
+    })
+    expect(investor.getReportMapping).toHaveBeenCalledWith(
+      'kg-fund',
+      'map-1',
+      undefined
+    )
+
+    const result = await loadChecks('kg-fund', [
+      { sourceReportId: 'rpt-gone', sourceMissing: true },
+    ] as never)
+    expect(result.map((r) => [r.result, r.failed])).toEqual([[null, false]])
+    expect(investor.getCheckDispositions).not.toHaveBeenCalled()
   })
 })
 

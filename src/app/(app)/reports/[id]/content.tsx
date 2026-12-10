@@ -138,7 +138,11 @@ export default function ReceivedReportContent({
         return
       }
 
-      const made = (await findStandardized(graphId, [found])).get(reportId)
+      // Only a report loaded as a file can have been made by standardization.
+      const made =
+        found.origin === 'uploaded'
+          ? (await findStandardized(graphId)).get(reportId)
+          : undefined
       if (stale()) return
       if (made) {
         const query = new URLSearchParams()

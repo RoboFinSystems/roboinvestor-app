@@ -113,7 +113,7 @@ const ReceivedReportsContent: FC = function () {
         setReports(received)
         setStandardized(new Set())
         // Asked after the list shows, so the list never waits on it.
-        void findStandardized(currentGraph.graphId, received).then((made) => {
+        void findStandardized(currentGraph.graphId).then((made) => {
           if (!cancelled) setStandardized(new Set(made.keys()))
         })
       } catch (err) {

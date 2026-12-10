@@ -137,14 +137,15 @@ export function MappingSheet({
     companies.find((c) => c.entityId === entityId) ?? companies[0] ?? null
 
   const mappingId = company?.mappingId
-  const sourceReportId = company?.sourceReportId
+  const sourceReportId = company?.sourceReportId ?? ''
+  const sourceMissing = company?.sourceMissing ?? false
   useEffect(() => {
-    if (!mappingId || !sourceReportId) return
+    if (!mappingId || (!sourceReportId && !sourceMissing)) return
     let cancelled = false
     setIsLoading(true)
     setError(null)
     setMapping(null)
-    loadMapping(graphId, { mappingId, sourceReportId })
+    loadMapping(graphId, { mappingId, sourceReportId, sourceMissing })
       .then((result) => {
         if (cancelled) return
         if (!result) setError('This mapping is no longer available.')
@@ -159,7 +160,7 @@ export function MappingSheet({
     return () => {
       cancelled = true
     }
-  }, [graphId, mappingId, sourceReportId])
+  }, [graphId, mappingId, sourceReportId, sourceMissing])
 
   if (!company) return null
   const periods = mapping?.periods ?? []
@@ -181,6 +182,14 @@ export function MappingSheet({
         }))}
       />
       {error && <Alert color="failure">{error}</Alert>}
+      {company.sourceMissing && (
+        <Alert color="warning">
+          The report {shortName(company.name)} sent was replaced or deleted
+          after this was standardized. The mapping shows as its rules alone:
+          there is no received report to run it against. Standardize the current
+          report in a chat to bring the values back.
+        </Alert>
+      )}
       {isLoading && (
         <div className="flex items-center gap-3 py-8">
           <Spinner />

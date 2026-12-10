@@ -15,7 +15,7 @@ const graphState = vi.hoisted(() => ({
 const listReports = vi.hoisted(() => vi.fn())
 const getReportDownloadUrl = vi.hoisted(() => vi.fn())
 const getValidToken = vi.hoisted(() => vi.fn())
-const getStandardization = vi.hoisted(() => vi.fn())
+const listReportMappings = vi.hoisted(() => vi.fn())
 
 vi.mock('@robosystems/core', async () => {
   const actual = await vi.importActual('@robosystems/core')
@@ -24,7 +24,7 @@ vi.mock('@robosystems/core', async () => {
     useGraphContext: () => ({ state: graphState }),
     clients: {
       ledger: { listReports, getReportDownloadUrl },
-      investor: { getStandardization },
+      investor: { listReportMappings },
     },
     getValidToken,
     ReportChat: vi.fn(({ graphId }) => (
@@ -162,10 +162,15 @@ describe('ReceivedReportContent', () => {
         name: 'Acme Widgets: Standardized',
       },
     ])
-    getStandardization.mockResolvedValue({
-      reportId: 'rpt-1',
-      entityId: 'ent-acme',
-      targetTaxonomyId: 'tax-house',
+    listReportMappings.mockResolvedValue({
+      mappings: [
+        {
+          mappingId: 'map-acme',
+          entityId: 'ent-acme',
+          targetTaxonomyId: 'tax-house',
+          standardizedReports: [{ reportId: 'rpt-1' }],
+        },
+      ],
     })
 
     render(<ReceivedReportContent reportId="rpt-1" />)
@@ -187,7 +192,7 @@ describe('ReceivedReportContent', () => {
     listReports.mockResolvedValue([
       { ...sharedReport, sourceGraphId: null, origin: 'uploaded' },
     ])
-    getStandardization.mockResolvedValue(null)
+    listReportMappings.mockResolvedValue({ mappings: [] })
 
     render(<ReceivedReportContent reportId="rpt-1" />)
 
