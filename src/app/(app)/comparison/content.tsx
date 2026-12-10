@@ -9,6 +9,7 @@
  * focus, so what was just said in a chat shows on return.
  */
 
+import DocsLink from '@/components/DocsLink'
 import { ChecksList } from '@/components/standardization/ChecksList'
 import { CompanyPicker } from '@/components/standardization/CompanyPicker'
 import { ComparisonTable } from '@/components/standardization/ComparisonTable'
@@ -178,9 +179,12 @@ export default function ComparisonContent() {
       icon={HiTable}
       title="Comparison"
       subtitle={
-        data?.framework
-          ? `Companies standardized into ${data.framework.name}`
-          : 'Companies standardized into one of your frameworks'
+        <>
+          {data?.framework
+            ? `Companies standardized into ${data.framework.name}.`
+            : 'Companies standardized into one of your frameworks.'}{' '}
+          <DocsLink href="/docs/your-own-framework" />
+        </>
       }
     />
   )
