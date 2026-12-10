@@ -13,6 +13,7 @@
 
 import DocsLink from '@/components/DocsLink'
 import { useInvestorGraph } from '@/hooks/useInvestorGraph'
+import { findStandardized } from '@/lib/standardization/load'
 import type { ReportListItem } from '@robosystems/client/clients'
 import {
   clients,
@@ -40,6 +41,7 @@ import {
   HiExclamationCircle,
   HiEye,
   HiShare,
+  HiTable,
   HiUpload,
 } from 'react-icons/hi'
 
@@ -73,6 +75,12 @@ const formatPeriod = (report: ReportListItem): string => {
 const ReceivedReportsContent: FC = function () {
   const currentGraph = useInvestorGraph()
   const [reports, setReports] = useState<ReportListItem[]>([])
+  // Reports this fund made by standardizing one it received. Each lists
+  // beside the report it was made from, and opens in the comparison: it has
+  // no published bundle of its own to render.
+  const [standardized, setStandardized] = useState<ReadonlySet<string>>(
+    new Set()
+  )
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -103,6 +111,11 @@ const ReceivedReportsContent: FC = function () {
           )
 
         setReports(received)
+        setStandardized(new Set())
+        // Asked after the list shows, so the list never waits on it.
+        void findStandardized(currentGraph.graphId).then((made) => {
+          if (!cancelled) setStandardized(new Set(made.keys()))
+        })
       } catch (err) {
         if (cancelled) return
         console.error('Error loading received reports:', err)
@@ -193,7 +206,12 @@ const ReceivedReportsContent: FC = function () {
                     </TableCell>
                     <TableCell>
                       <span className="text-primary-500 flex items-center gap-1">
-                        {report.origin === 'uploaded' ? (
+                        {standardized.has(report.id) ? (
+                          <HiTable
+                            className="h-4 w-4 shrink-0"
+                            title="Standardized here from a report received"
+                          />
+                        ) : report.origin === 'uploaded' ? (
                           <HiUpload
                             className="h-4 w-4 shrink-0"
                             title="Loaded from a file"
@@ -214,13 +232,23 @@ const ReceivedReportsContent: FC = function () {
                       {formatDate(report.sharedAt ?? report.createdAt)}
                     </TableCell>
                     <TableCell>
-                      <Link
-                        href={`/reports/${report.id}`}
-                        className="text-primary-500 hover:text-primary-400 inline-flex items-center gap-1 font-medium"
-                      >
-                        <HiEye className="h-4 w-4" />
-                        View
-                      </Link>
+                      {standardized.has(report.id) ? (
+                        <Link
+                          href="/comparison"
+                          className="text-primary-500 hover:text-primary-400 inline-flex items-center gap-1 font-medium"
+                        >
+                          <HiTable className="h-4 w-4" />
+                          Compare
+                        </Link>
+                      ) : (
+                        <Link
+                          href={`/reports/${report.id}`}
+                          className="text-primary-500 hover:text-primary-400 inline-flex items-center gap-1 font-medium"
+                        >
+                          <HiEye className="h-4 w-4" />
+                          View
+                        </Link>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

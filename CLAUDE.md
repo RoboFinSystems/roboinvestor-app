@@ -46,7 +46,7 @@ npm run format:check # Check code formatting
 
 **Route Structure:**
 
-- `(app)` route group: Authenticated pages (home, companies, graphs, entities, entity, portfolio, reports, repositories, search, settings); `/console` opens the console drawer (core's, on every page) and redirects home
+- `(app)` route group: Authenticated pages (home, companies, comparison, graphs, entities, entity, portfolio, reports, repositories, search, settings); `/console` opens the console drawer (core's, on every page) and redirects home
 - `(landing)` route group: Public pages (login, register, auth, legal pages, landing page)
 - `(blog)` route group: Public equity research pages (`/research`)
 - `(docs)` route group: Public docs
@@ -56,6 +56,7 @@ npm run format:check # Check code formatting
 
 - Console examples come from core and follow the graph type (portfolio on a RoboInvestor graph, filing analysis on the SEC repository); this app supplies only the branding, in `src/lib/console-branding.ts`
 - Portfolio page: create portfolios, add securities and positions, and view holdings grouped by entity (`clients.investor.*`); cost basis is submitted in integer cents, parsed by `portfolio/money.ts`
+- Comparison page: companies standardized into one of the fund's frameworks, side by side, with each number's trail, the mappings and the failing totals (`src/lib/standardization/`). Read-only by design: mappings, adjustments, reviews and acceptances are made in a chat
 - Entity browser across the user's RoboInvestor graphs
 
 ## Key Development Patterns

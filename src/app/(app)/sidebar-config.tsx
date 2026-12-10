@@ -6,6 +6,7 @@ import {
   HiHome,
   HiOutlineOfficeBuilding,
   HiSearch,
+  HiTable,
 } from 'react-icons/hi'
 import { TbTrendingUp } from 'react-icons/tb'
 
@@ -68,6 +69,13 @@ export const getNavigationItems = ({
           icon: HiDocumentReport,
           label: 'Portfolio Reports',
           href: '/reports',
+        },
+        // The received reports standardized into one of the fund's own
+        // frameworks, side by side. Read-only: the work is done in a chat.
+        {
+          icon: HiTable,
+          label: 'Comparison',
+          href: '/comparison',
         },
       ]
     : []

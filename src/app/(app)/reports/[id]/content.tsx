@@ -23,6 +23,7 @@ import {
   reportExampleQuestions,
   reportFocus,
 } from '@/lib/reports/chat'
+import { findStandardized } from '@/lib/standardization/load'
 import type { ReportListItem } from '@robosystems/client/clients'
 import {
   clients,
@@ -40,11 +41,13 @@ import {
   sliceReportSection,
 } from '@robosystems/report-components'
 import { parseJsonld } from '@robosystems/report-components/adapters'
+import Link from 'next/link'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   HiDocumentReport,
   HiExclamationCircle,
   HiShare,
+  HiTable,
   HiUpload,
 } from 'react-icons/hi'
 
@@ -75,6 +78,9 @@ export default function ReceivedReportContent({
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
     null
   )
+  // A report this fund made by standardizing one it received has no bundle
+  // to render; it is read in the comparison. Holds the address to send to.
+  const [comparisonHref, setComparisonHref] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -104,6 +110,7 @@ export default function ReceivedReportContent({
     // the chat, while this one loads.
     setReport(null)
     setMeta(null)
+    setComparisonHref(null)
     setSelectedSectionId(null)
     if (!graphId) {
       // Once the graphs have loaded, no RoboInvestor graph means there is
@@ -128,6 +135,20 @@ export default function ReceivedReportContent({
       setMeta(found)
       if (!found) {
         setError('This report is no longer available.')
+        return
+      }
+
+      // Only a report loaded as a file can have been made by standardization.
+      const made =
+        found.origin === 'uploaded'
+          ? (await findStandardized(graphId)).get(reportId)
+          : undefined
+      if (stale()) return
+      if (made) {
+        const query = new URLSearchParams()
+        if (made.targetTaxonomyId) query.set('framework', made.targetTaxonomyId)
+        if (made.entityId) query.set('companies', made.entityId)
+        setComparisonHref(`/comparison?${query.toString()}`)
         return
       }
 
@@ -184,7 +205,7 @@ export default function ReceivedReportContent({
     void load()
   }, [load])
 
-  const uploaded = meta?.origin === 'uploaded'
+  const uploaded = meta?.origin === 'uploaded' && !comparisonHref
   const received = formatDate(
     meta?.sharedAt ?? (uploaded ? meta?.createdAt : null)
   )
@@ -218,6 +239,23 @@ export default function ReceivedReportContent({
             {meta.entityName ? ` from ${meta.entityName}` : ''}
             {received ? ` — received ${received}` : ''}
           </span>
+        </Card>
+      )}
+
+      {comparisonHref && (
+        <Card>
+          <p className="flex flex-wrap items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <HiTable className="text-primary-500 h-4 w-4 shrink-0" />
+            This report was made here, by standardizing a report
+            {meta?.entityName ? ` ${meta.entityName} sent` : ' you received'}
+            {' into one of your frameworks. It is read in the comparison.'}
+            <Link
+              href={comparisonHref}
+              className="text-primary-500 hover:text-primary-400 font-medium"
+            >
+              Open the comparison
+            </Link>
+          </p>
         </Card>
       )}
 

@@ -15,13 +15,17 @@ const graphState = vi.hoisted(() => ({
 const listReports = vi.hoisted(() => vi.fn())
 const getReportDownloadUrl = vi.hoisted(() => vi.fn())
 const getValidToken = vi.hoisted(() => vi.fn())
+const listReportMappings = vi.hoisted(() => vi.fn())
 
 vi.mock('@robosystems/core', async () => {
   const actual = await vi.importActual('@robosystems/core')
   return {
     ...actual,
     useGraphContext: () => ({ state: graphState }),
-    clients: { ledger: { listReports, getReportDownloadUrl } },
+    clients: {
+      ledger: { listReports, getReportDownloadUrl },
+      investor: { listReportMappings },
+    },
     getValidToken,
     ReportChat: vi.fn(({ graphId }) => (
       <div data-testid="report-chat">{graphId}</div>
@@ -146,5 +150,55 @@ describe('ReceivedReportContent', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  it('sends a report made by standardization to the comparison', async () => {
+    graphState.currentGraphId = 'kg-fund'
+    listReports.mockResolvedValue([
+      {
+        ...sharedReport,
+        sourceGraphId: null,
+        origin: 'uploaded',
+        name: 'Acme Widgets: Standardized',
+      },
+    ])
+    listReportMappings.mockResolvedValue({
+      mappings: [
+        {
+          mappingId: 'map-acme',
+          entityId: 'ent-acme',
+          targetTaxonomyId: 'tax-house',
+          standardizedReports: [{ reportId: 'rpt-1' }],
+        },
+      ],
+    })
+
+    render(<ReceivedReportContent reportId="rpt-1" />)
+
+    const link = await screen.findByRole('link', {
+      name: 'Open the comparison',
+    })
+    expect(link).toHaveAttribute(
+      'href',
+      '/comparison?framework=tax-house&companies=ent-acme'
+    )
+    // It has no bundle of its own, so none is asked for.
+    expect(getReportDownloadUrl).not.toHaveBeenCalled()
+    expect(screen.queryByText(/loaded from a file/)).not.toBeInTheDocument()
+  })
+
+  it('still opens a report loaded from a file that was not standardized', async () => {
+    graphState.currentGraphId = 'kg-fund'
+    listReports.mockResolvedValue([
+      { ...sharedReport, sourceGraphId: null, origin: 'uploaded' },
+    ])
+    listReportMappings.mockResolvedValue({ mappings: [] })
+
+    render(<ReceivedReportContent reportId="rpt-1" />)
+
+    await waitFor(() => expect(getReportDownloadUrl).toHaveBeenCalled())
+    expect(
+      screen.queryByRole('link', { name: 'Open the comparison' })
+    ).not.toBeInTheDocument()
   })
 })
