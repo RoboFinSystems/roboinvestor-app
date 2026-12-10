@@ -178,13 +178,21 @@ describe('loadChecks', () => {
       (_g: string, id: string) =>
         id === 'rpt-a'
           ? Promise.resolve({ checks: [] })
-          : Promise.reject(new Error('not a report on an entity here'))
+          : id === 'rpt-b'
+            ? Promise.reject(new Error('timed out'))
+            : // A report the read does not apply to answers null: not a failure.
+              Promise.resolve(null)
     )
     const result = await loadChecks('kg-fund', [
       { sourceReportId: 'rpt-a' },
       { sourceReportId: 'rpt-b' },
+      { sourceReportId: 'rpt-c' },
     ] as never)
 
-    expect(result.map((r) => r.result)).toEqual([{ checks: [] }, null])
+    expect(result.map((r) => [r.result, r.failed])).toEqual([
+      [{ checks: [] }, false],
+      [null, true],
+      [null, false],
+    ])
   })
 })

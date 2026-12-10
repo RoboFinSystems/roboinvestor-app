@@ -229,8 +229,10 @@ export function loadMapping(
 
 export interface CompanyChecks {
   company: Company
-  /** Null when the read failed for this report; the others still show. */
+  /** Null when the report has no totals to check here, or the read failed. */
   result: InvestorCheckDispositions | null
+  /** The read failed for this report; the others still show. */
+  failed: boolean
 }
 
 /** Totals each company's received report states that do not foot. */
@@ -239,11 +241,11 @@ export function loadChecks(
   companies: Company[]
 ): Promise<CompanyChecks[]> {
   return Promise.all(
-    companies.map(async (company) => ({
-      company,
-      result: await clients.investor
+    companies.map((company) =>
+      clients.investor
         .getCheckDispositions(graphId, company.sourceReportId)
-        .catch(() => null),
-    }))
+        .then((result) => ({ company, result, failed: false }))
+        .catch(() => ({ company, result: null, failed: true }))
+    )
   )
 }

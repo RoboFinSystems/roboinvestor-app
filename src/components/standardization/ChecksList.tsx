@@ -56,7 +56,7 @@ export function ChecksList({
     )
   }
 
-  const unread = checks.filter((c) => !c.result)
+  const unread = checks.filter((c) => c.failed)
   const failing = checks.flatMap(({ company, result }) =>
     (result?.checks ?? []).map((check) => ({ company, check }))
   )
