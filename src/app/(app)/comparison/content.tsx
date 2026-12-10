@@ -197,6 +197,9 @@ export default function ComparisonContent() {
   const companies = data?.companies ?? []
   const years = Math.max(0, ...companies.map((c) => c.column.periods.length))
   const anyAdjusted = companies.some((c) => c.column.adjustmentCount > 0)
+  const unread = data?.unread ?? []
+  // A pick or a reload can leave fewer years than the one that was showing.
+  const shownYear = Math.min(year, Math.max(0, years - 1))
 
   return (
     <PageLayout variant="full-width">
@@ -205,6 +208,20 @@ export default function ComparisonContent() {
       {error && (
         <Alert color="failure" icon={HiExclamationCircle}>
           {error}
+        </Alert>
+      )}
+
+      {!error && !graphId && (
+        <EmptyState
+          icon={HiTable}
+          title="No investor graph selected"
+          description="Choose an investor graph to see its comparison."
+        />
+      )}
+
+      {unread.length > 0 && (
+        <Alert color="warning" icon={HiExclamationCircle}>
+          Could not read {unread.join(', ')}. Refresh to try again.
         </Alert>
       )}
 
@@ -220,13 +237,16 @@ export default function ComparisonContent() {
         />
       )}
 
-      {!error && data?.framework && companies.length === 0 && (
-        <EmptyState
-          icon={HiTable}
-          title="No company standardized yet"
-          description={`${data.framework.name} has no standardized report. Map a company's received report into it in a chat, then standardize the report.`}
-        />
-      )}
+      {!error &&
+        data?.framework &&
+        companies.length === 0 &&
+        unread.length === 0 && (
+          <EmptyState
+            icon={HiTable}
+            title="No company standardized yet"
+            description={`${data.framework.name} has no standardized report. Map a company's received report into it in a chat, then standardize the report.`}
+          />
+        )}
 
       {data?.framework && companies.length > 0 && graphId && (
         <>
@@ -275,7 +295,7 @@ export default function ComparisonContent() {
             {view === 'comparison' && years > 1 && (
               <Segmented
                 label="Year"
-                value={String(year)}
+                value={String(shownYear)}
                 onChange={(v) => {
                   setYear(Number(v))
                   setPicked(null)
@@ -316,7 +336,7 @@ export default function ComparisonContent() {
                   rows={data.rows}
                   companies={companies}
                   facts={facts}
-                  year={year}
+                  year={shownYear}
                   adjusted={adjusted}
                   pickedId={picked?.id ?? null}
                   onPick={pick}
@@ -326,7 +346,7 @@ export default function ComparisonContent() {
                   <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
                     Adjusted values are marked *. An adjustment is a record of
                     its own: nothing reported or standardized is changed.
-                    {year > 0 &&
+                    {shownYear > 0 &&
                       ' The adjustments recorded are on the latest year; earlier years show as reported.'}
                   </p>
                 )}

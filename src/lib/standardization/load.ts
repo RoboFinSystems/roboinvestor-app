@@ -62,6 +62,8 @@ export interface Comparison {
   available: Array<{ entityId: string; name: string }>
   /** The companies picked, and only these are read. */
   companies: Company[]
+  /** Companies picked whose report could not be read; the others still show. */
+  unread: string[]
   facts: Record<string, FactNode>
 }
 
@@ -164,6 +166,7 @@ export async function loadComparison(
     rows: [],
     available: [],
     companies: [],
+    unread: [],
     facts: {},
   }
   if (!frameworks.length) return empty
@@ -208,7 +211,8 @@ export async function loadComparison(
     blocks(graphId, metricIds),
     Promise.all(
       chosen.map(async ({ name, held, report }) => {
-        const [record, pkg, own, adjusted] = await Promise.all([
+        // One company that cannot be read does not take the table down.
+        const read = await Promise.all([
           clients.investor.getStandardization(graphId, report.reportId),
           clients.ledger.getReportPackage(graphId, report.reportId),
           blocks(graphId, metricIds, report.entityId),
@@ -216,7 +220,8 @@ export async function loadComparison(
           clients.investor
             .getAdjustedReport(graphId, report.reportId)
             .catch(() => null),
-        ])
+        ]).catch(() => null)
+        const [record, pkg, own, adjusted] = read ?? [null, null, [], null]
         return { name, held, report, record, pkg, own, adjusted }
       })
     ),
@@ -225,9 +230,13 @@ export async function loadComparison(
   const facts: Record<string, FactNode> = {}
   const itemTypes: Record<string, string | null> = {}
   const companies: Company[] = []
+  const unread: string[] = []
   for (const { name, held, report, record, pkg, own, adjusted } of loaded) {
-    // A report deleted between the two reads has nothing to show.
-    if (!pkg || !record) continue
+    // Not read, or deleted between the two reads: named, not dropped unseen.
+    if (!pkg || !record) {
+      unread.push(name)
+      continue
+    }
     const indexed = indexStandardized(pkg, own)
     if (adjusted) applyAdjusted(indexed.column, indexed.facts, adjusted)
     Object.assign(facts, indexed.facts)
@@ -258,6 +267,7 @@ export async function loadComparison(
     rows: frameworkRows(statements, metrics, itemTypes),
     available,
     companies,
+    unread,
     facts,
   }
 }

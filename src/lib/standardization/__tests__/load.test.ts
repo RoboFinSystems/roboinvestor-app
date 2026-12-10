@@ -276,6 +276,30 @@ describe('loadComparison', () => {
     expect(result.companies[0].sourceMissing).toBe(true)
   })
 
+  it('names a company that cannot be read and keeps the others', async () => {
+    ledger.listReports.mockResolvedValue([])
+    const records: Record<string, ReturnType<typeof record>> = {
+      'rpt-a-std': record('rpt-a-std', 'ent-1', '2024-12-31', 'rpt-a-src'),
+      'rpt-b-std': record('rpt-b-std', 'ent-2', '2024-06-30', 'rpt-b-src'),
+    }
+    investor.listReportMappings.mockResolvedValue(
+      mappingsOf(Object.values(records))
+    )
+    investor.getStandardization.mockImplementation((_g: string, id: string) =>
+      Promise.resolve(records[id])
+    )
+    ledger.getReportPackage.mockImplementation((_g: string, id: string) =>
+      id === 'rpt-a-std'
+        ? Promise.reject(new Error('timed out'))
+        : Promise.resolve(packageFor('f-beta', '2024-06-30'))
+    )
+
+    const result = await loadComparison('kg-fund')
+
+    expect(result.companies.map((c) => c.name)).toEqual(['Beta S.A.'])
+    expect(result.unread).toEqual(['Acme, Inc.'])
+  })
+
   it('fails loudly when the mappings cannot be read', async () => {
     ledger.listReports.mockResolvedValue([])
     investor.listReportMappings.mockRejectedValue(new Error('timed out'))
