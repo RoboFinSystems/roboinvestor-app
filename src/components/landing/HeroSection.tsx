@@ -29,7 +29,7 @@ export default function HeroSection() {
         <div className="text-center">
           <div className="xl:max-w-[40rem] xl:text-left">
             <p className="font-heading text-primary-300 mb-4 text-xs font-semibold tracking-[0.3em] uppercase md:mb-6">
-              For venture, growth, and private equity funds
+              For funds, lenders and research teams
             </p>
             <h1 className="font-heading mb-6 text-4xl leading-tight font-extrabold sm:text-5xl md:mb-8 md:text-7xl xl:mb-6 xl:text-5xl">
               <span className="block text-white">Know your portfolio</span>
@@ -45,7 +45,9 @@ export default function HeroSection() {
               <span className="text-white">
                 Companies share reports straight from their own ledgers, or send
                 a PDF or a workbook that your AI reads in. Either way, you ask
-                about all of it from Claude, ChatGPT or any MCP client.
+                about all of it from Claude, ChatGPT or any MCP client. Put each
+                company&apos;s statements into your own framework, every value
+                traced to its page.
               </span>
             </p>
 
