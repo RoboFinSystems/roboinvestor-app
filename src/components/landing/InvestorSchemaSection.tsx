@@ -63,6 +63,11 @@ const JOBS = [
     does: 'A private company sends its statements; they arrive as a report beside your position.',
     tools: ['Ingest Report'],
   },
+  {
+    job: 'Standardize',
+    does: "Each company's report put into your own lines, totals and ratios, adjusted with a reason, every value traced to the page it was read from.",
+    tools: ['Standardize Report', 'Adjust Report'],
+  },
 ]
 
 const ACCESS: {
