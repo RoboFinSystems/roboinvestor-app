@@ -106,7 +106,7 @@ export default function ReceivedReportContent({
   const sourceDocuments = useMemo(() => {
     const found = new Map<
       string,
-      { name: string; href: string | null; values: number }
+      { id: string; name: string; href: string | null; values: number }
     >()
     for (const fact of report?.facts ?? []) {
       const place = parsePlace(fact.provenance?.source)
@@ -115,6 +115,7 @@ export default function ReceivedReportContent({
       if (held) held.values += 1
       else
         found.set(place.document, {
+          id: place.document,
           name: placeFileName(place),
           href: placeHref({ ...place, page: 1 }),
           values: 1,
@@ -277,10 +278,11 @@ export default function ReceivedReportContent({
           </span>
           {sourceDocuments.map((document) => (
             <p
-              key={document.name}
+              key={document.id}
               className="mt-2 text-sm text-gray-700 dark:text-gray-300"
             >
-              {document.values} values read from{' '}
+              {document.values} {document.values === 1 ? 'value' : 'values'}{' '}
+              read from{' '}
               {document.href ? (
                 <a
                   href={document.href}

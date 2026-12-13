@@ -34,7 +34,8 @@ describe('PagePlace', () => {
     expect(drawPdfPage).toHaveBeenCalledWith(
       file,
       6,
-      screen.getByRole('img', { name: 'Page 6 of the document' })
+      screen.getByRole('img', { name: 'Page 6 of the document' }),
+      expect.any(Function)
     )
     // The box as fractions of the page, with a little room around the value.
     expect(parseFloat(box.style.left)).toBeCloseTo(78.6)

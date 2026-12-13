@@ -53,8 +53,9 @@ export function PagePlace({
       if (!stored) return setState('none')
       setState('drawing')
       const file = await documentBytes(graphId, stored.id)
-      if (stale || !canvas.current) return
-      await drawPdfPage(file, page, canvas.current)
+      if (stale) return
+      if (!canvas.current) return setState('failed')
+      await drawPdfPage(file, page, canvas.current, () => !stale)
       if (!stale) setState('drawn')
     })().catch(() => {
       if (!stale) setState('failed')
@@ -73,6 +74,7 @@ export function PagePlace({
     view.scrollLeft = right * view.scrollWidth - 0.92 * view.clientWidth
     view.scrollTop =
       ((top + bottom) / 2) * view.scrollHeight - view.clientHeight / 2
+    // `box` is a new array on every parse; its four numbers are what matter.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state, whole, left, top, right, bottom])
 
