@@ -10,6 +10,7 @@ import {
   indexStandardized,
   missingSources,
   parsePlace,
+  placeFileName,
   placeHref,
   shortName,
   valueAt,
@@ -148,12 +149,32 @@ describe('parsePlace', () => {
     expect(placeHref(place!)).toBe('https://example.com/ar.pdf#page=12')
   })
 
-  it('is null without a page, and for anything that is not a web address', () => {
+  it('keeps a file named without an address, and offers no link to it', () => {
+    const place = parsePlace('board-pack.pdf#page=3')
+    expect(place).toEqual({ document: 'board-pack.pdf', page: 3, box: null })
+    expect(placeHref(place!)).toBeNull()
+  })
+
+  it('is null without a page, and for an address a browser must not open', () => {
     expect(parsePlace('https://example.com/ar.pdf')).toBeNull()
     expect(parsePlace('https://example.com/ar.pdf#box=1,2,3,4')).toBeNull()
     expect(parsePlace('javascript:alert(1)#page=1')).toBeNull()
+    expect(parsePlace('file:///etc/passwd#page=1')).toBeNull()
+    expect(parsePlace('Stated on the balance sheet#page=1')).toBeNull()
     expect(parsePlace('Stated on the balance sheet')).toBeNull()
     expect(parsePlace(null)).toBeNull()
+  })
+})
+
+describe('placeFileName', () => {
+  it('is the last part of the path, without a query, decoded', () => {
+    const named = (document: string) =>
+      placeFileName({ document, page: 1, box: null })
+    expect(named('https://example.com/a/b/ar%202024.pdf?sig=x')).toBe(
+      'ar 2024.pdf'
+    )
+    expect(named('board-pack.pdf')).toBe('board-pack.pdf')
+    expect(named('https://example.com/a/100%.pdf')).toBe('100%.pdf')
   })
 })
 

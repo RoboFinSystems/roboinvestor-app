@@ -29,6 +29,12 @@ describe('proxy CSP connect-src', () => {
     const res = proxy(new NextRequest('https://roboinvestor.ai/home'))
     expect(connectSrc(res)).not.toContain('PLACEHOLDER')
   })
+  it('allows a stored document to be read from its presigned link', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    const res = proxy(new NextRequest('https://roboinvestor.ai/comparison'))
+    expect(connectSrc(res)).toContain('https://*.s3.amazonaws.com')
+    expect(connectSrc(res)).toContain('https://*.s3.us-east-1.amazonaws.com')
+  })
 })
 
 describe('proxy CSP connect-src (as the deployed server receives the request)', () => {

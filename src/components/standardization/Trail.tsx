@@ -2,10 +2,12 @@
 
 import type { Company } from '@/lib/standardization/load'
 import type { FactNode } from '@/lib/standardization/model'
-import { formatFact, placeHref } from '@/lib/standardization/model'
+import { formatFact } from '@/lib/standardization/model'
 import { useEffect, useState } from 'react'
+import { PagePlace } from './PagePlace'
 
 interface TrailProps {
+  graphId: string
   facts: Record<string, FactNode>
   rootId: string | null
   company: Company | null
@@ -146,7 +148,13 @@ function TrailNode({
  * What a number was made from, down to the value the company reported, and
  * where that value was read: a page of a document, or the filing as tagged.
  */
-export function Trail({ facts, rootId, company, loading }: TrailProps) {
+export function Trail({
+  graphId,
+  facts,
+  rootId,
+  company,
+  loading,
+}: TrailProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   useEffect(() => setSelectedId(null), [rootId])
 
@@ -216,18 +224,7 @@ export function Trail({ facts, rootId, company, loading }: TrailProps) {
               {selected.qname}
             </p>
             {selected.place ? (
-              <p className="mt-1">
-                Read from page {selected.place.page} of the document the company
-                sent.{' '}
-                <a
-                  href={placeHref(selected.place)}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary-500 hover:text-primary-400 break-all underline"
-                >
-                  Open the document at page {selected.place.page}
-                </a>
-              </p>
+              <PagePlace graphId={graphId} place={selected.place} />
             ) : (
               <p className="mt-1">
                 {selected.layer === 'reported'

@@ -43,6 +43,7 @@
     "@robosystems/report-components": "^0.14.1",
     "lru-cache": "^11.5.3",
     "next": "^16.4.2",
+    "pdfjs-dist": "^6.5.438",
     "react": "^19",
     "react-dom": "^19",
     "react-icons": "^5",
