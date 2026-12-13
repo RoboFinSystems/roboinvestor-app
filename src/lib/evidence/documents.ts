@@ -8,8 +8,8 @@
  */
 
 import { getDocumentFile, listDocuments } from '@robosystems/client'
-import type { Place } from './model'
-import { placeFileName } from './model'
+import type { Place } from './place'
+import { placeFileName } from './place'
 
 export interface StoredDocument {
   id: string

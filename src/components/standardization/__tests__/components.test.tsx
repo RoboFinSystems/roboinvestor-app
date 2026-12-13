@@ -1,12 +1,6 @@
 import type { Company } from '@/lib/standardization/load'
 import type { FactNode, FrameworkRow } from '@/lib/standardization/model'
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChecksList } from '../ChecksList'
 import { CompanyPicker } from '../CompanyPicker'
@@ -16,16 +10,6 @@ import { Trail } from '../Trail'
 
 const loadMapping = vi.hoisted(() => vi.fn())
 const loadChecks = vi.hoisted(() => vi.fn())
-
-const storedDocumentFor = vi.hoisted(() => vi.fn())
-const documentBytes = vi.hoisted(() => vi.fn())
-const drawPdfPage = vi.hoisted(() => vi.fn())
-
-vi.mock('@/lib/standardization/documents', () => ({
-  storedDocumentFor,
-  documentBytes,
-}))
-vi.mock('@/lib/standardization/pdfPage', () => ({ drawPdfPage }))
 
 vi.mock('@/lib/standardization/load', () => ({
   MAX_COMPANIES: 8,
@@ -281,97 +265,38 @@ describe('ComparisonTable with more than one report for a company', () => {
 })
 
 describe('Trail', () => {
-  beforeEach(() => vi.clearAllMocks())
-
   it('asks for a number before anything is chosen', () => {
-    render(
-      <Trail
-        graphId="g1"
-        facts={facts}
-        rootId={null}
-        company={null}
-        loading={false}
-      />
-    )
+    render(<Trail facts={facts} rootId={null} company={null} loading={false} />)
     expect(
       screen.getByText('Choose a number in the table.')
     ).toBeInTheDocument()
   })
 
-  const openSales = () => {
+  it('walks from a framework line to the page it was read from', () => {
     render(
-      <Trail
-        graphId="g1"
-        facts={facts}
-        rootId="f-rev"
-        company={acme}
-        loading={false}
-      />
+      <Trail facts={facts} rootId="f-rev" company={acme} loading={false} />
     )
-    fireEvent.click(
-      screen.getByRole('button', { name: /Sales.*reported · p\.6/ })
-    )
-  }
-
-  it('walks from a framework line to the page it was read from', async () => {
-    storedDocumentFor.mockResolvedValue(null)
-    openSales()
 
     expect(
       screen.getByText(/Acme annual report 2024 · mapping v3 \(draft/)
     ).toBeInTheDocument()
     expect(screen.getByText('+1*co:Sales')).toBeInTheDocument()
-    expect(
-      await screen.findByRole('link', { name: 'Open the document at page 6' })
-    ).toHaveAttribute('href', 'https://example.com/ar.pdf#page=6')
-    expect(drawPdfPage).not.toHaveBeenCalled()
-  })
-
-  it('draws the page from the stored copy, with the box around the value', async () => {
-    const file = new Uint8Array([1, 2, 3])
-    storedDocumentFor.mockResolvedValue({ id: 'doc_1', fileName: 'ar.pdf' })
-    documentBytes.mockResolvedValue(file)
-    drawPdfPage.mockResolvedValue(undefined)
-    openSales()
-
-    const box = await screen.findByTestId('value-box')
-    expect(documentBytes).toHaveBeenCalledWith('g1', 'doc_1')
-    expect(drawPdfPage).toHaveBeenCalledWith(
-      file,
-      6,
-      screen.getByRole('img', { name: 'Page 6 of the document' })
+    fireEvent.click(
+      screen.getByRole('button', { name: /Sales.*reported · p\.6/ })
     )
-    // The box as fractions of the page, with a little room around the value.
-    expect(parseFloat(box.style.left)).toBeCloseTo(78.6)
-    expect(parseFloat(box.style.top)).toBeCloseTo(28.6)
-    expect(parseFloat(box.style.width)).toBeCloseTo(3.8)
-    expect(parseFloat(box.style.height)).toBeCloseTo(1.8)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Show the whole page' }))
-    expect(
-      screen.getByRole('button', { name: 'Zoom to the value' })
-    ).toBeInTheDocument()
-  })
-
-  it('falls back to the link when the stored page cannot be drawn', async () => {
-    storedDocumentFor.mockResolvedValue({ id: 'doc_1', fileName: 'ar.pdf' })
-    documentBytes.mockRejectedValue(new Error('gone'))
-    openSales()
-
-    expect(
-      await screen.findByText(/The page could not be drawn\./)
-    ).toBeInTheDocument()
     expect(
       screen.getByRole('link', { name: 'Open the document at page 6' })
-    ).toBeInTheDocument()
-    expect(screen.queryByTestId('value-box')).not.toBeInTheDocument()
+    ).toHaveAttribute('href', 'https://example.com/ar.pdf#page=6')
+    // The page itself is drawn on the report as received.
+    expect(
+      screen.getByRole('link', { name: 'Open the report as received' })
+    ).toHaveAttribute('href', `/reports/${acme.sourceReportId}`)
   })
 
-  it('says the page of a file with no address and no stored copy', async () => {
-    storedDocumentFor.mockResolvedValue(null)
+  it('says the page of a file named without an address, with no link out', () => {
     render(
       <Trail
-        graphId="g1"
         facts={{
           ...facts,
           'r-sales': {
@@ -380,7 +305,7 @@ describe('Trail', () => {
           },
         }}
         rootId="f-rev"
-        company={acme}
+        company={{ ...acme, sourceMissing: true }}
         loading={false}
       />
     )
@@ -389,20 +314,14 @@ describe('Trail', () => {
     )
 
     expect(
-      await screen.findByText(/No copy of the document is stored here/)
+      screen.getByText(/Read from page 6 of the document/)
     ).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByRole('link')).toBeNull())
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('shows an adjustment with its reason and that it awaits acceptance', () => {
     render(
-      <Trail
-        graphId="g1"
-        facts={facts}
-        rootId="x-cost"
-        company={acme}
-        loading={false}
-      />
+      <Trail facts={facts} rootId="x-cost" company={acme} loading={false} />
     )
 
     expect(
@@ -416,9 +335,7 @@ describe('Trail', () => {
   })
 
   it('says so while the received report is still being read', () => {
-    render(
-      <Trail graphId="g1" facts={facts} rootId="f-rev" company={acme} loading />
-    )
+    render(<Trail facts={facts} rootId="f-rev" company={acme} loading />)
     expect(
       screen.getByText('Reading the report as received…')
     ).toBeInTheDocument()
@@ -427,7 +344,6 @@ describe('Trail', () => {
   it('says the trail stops when the received report is gone', () => {
     render(
       <Trail
-        graphId="g1"
         facts={facts}
         rootId="f-rev"
         company={{ ...acme, sourceMissing: true }}

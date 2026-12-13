@@ -17,7 +17,9 @@
  * browser fetch is blocked. The proxy requires the session bearer token.
  */
 
+import { PagePlace } from '@/components/evidence/PagePlace'
 import { useInvestorGraph } from '@/hooks/useInvestorGraph'
+import { parsePlace } from '@/lib/evidence/place'
 import {
   reportAnchorNote,
   reportExampleQuestions,
@@ -34,7 +36,7 @@ import {
   useGraphContext,
 } from '@robosystems/core'
 import { Alert, Card, Spinner } from '@robosystems/core/ui'
-import type { NormalizedReport } from '@robosystems/report-components'
+import type { Fact, NormalizedReport } from '@robosystems/report-components'
 import {
   reportSections,
   ReportView,
@@ -98,6 +100,18 @@ export default function ReceivedReportContent({
   useEffect(() => {
     if (report) setSelectedSectionId(reportSections(report)[0]?.id ?? null)
   }, [report])
+
+  // A value read from a document names its page, and often the box around it:
+  // the inspector draws that page from the copy of the document stored here.
+  const renderEvidence = useCallback(
+    (fact: Fact) => {
+      const place = parsePlace(fact.provenance?.source)
+      return graphId && place ? (
+        <PagePlace graphId={graphId} place={place} />
+      ) : null
+    },
+    [graphId]
+  )
 
   // Each load gets a sequence number; a load that is no longer the latest (the
   // graph or report changed underneath it) drops its results.
@@ -335,7 +349,12 @@ export default function ReceivedReportContent({
             </aside>
           )}
           <div className="rs-report-scope min-w-0 flex-1">
-            {activeSlice && <ReportView report={activeSlice} />}
+            {activeSlice && (
+              <ReportView
+                report={activeSlice}
+                renderEvidence={renderEvidence}
+              />
+            )}
           </div>
         </div>
       )}

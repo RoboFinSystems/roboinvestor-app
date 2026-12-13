@@ -1,18 +1,18 @@
 'use client'
 
-import {
-  documentBytes,
-  storedDocumentFor,
-} from '@/lib/standardization/documents'
-import type { Place } from '@/lib/standardization/model'
-import { placeHref } from '@/lib/standardization/model'
-import { drawPdfPage } from '@/lib/standardization/pdfPage'
+import { documentBytes, storedDocumentFor } from '@/lib/evidence/documents'
+import { drawPdfPage } from '@/lib/evidence/pdfPage'
+import type { Place } from '@/lib/evidence/place'
+import { placeHref } from '@/lib/evidence/place'
 import { useEffect, useRef, useState } from 'react'
 
 type State = 'looking' | 'none' | 'drawing' | 'drawn' | 'failed'
 
-/** How much wider than the panel the page is drawn when zoomed to the value. */
-const ZOOM = 1.7
+/**
+ * The page's width when zoomed to the value: wider than the panel, and never so
+ * narrow in a small panel that its figures cannot be read.
+ */
+const ZOOMED_WIDTH = 'max(170%, 56rem)'
 /** Room left around the printed value inside the box, as a share of the page. */
 const PAD = 0.004
 
@@ -86,7 +86,7 @@ export function PagePlace({
   const showing = state === 'drawing' || state === 'drawn'
 
   return (
-    <div className="mt-1">
+    <div className="mt-1 text-sm">
       <p>
         Read from page {page} of the document the company sent.
         {state === 'none' && (
@@ -107,7 +107,7 @@ export function PagePlace({
       >
         <div
           className="relative"
-          style={{ width: whole || !box ? '100%' : `${ZOOM * 100}%` }}
+          style={{ width: whole || !box ? '100%' : ZOOMED_WIDTH }}
         >
           <canvas
             ref={canvas}

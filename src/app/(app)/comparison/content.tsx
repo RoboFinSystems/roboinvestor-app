@@ -358,7 +358,6 @@ export default function ComparisonContent() {
               <div className="xl:sticky xl:top-4">
                 <Card>
                   <Trail
-                    graphId={graphId}
                     facts={facts}
                     rootId={picked?.id ?? null}
                     company={picked?.company ?? null}
