@@ -8,6 +8,9 @@
  * built by following ids; nothing here recomputes a number.
  */
 
+import type { Place } from '@/lib/evidence/place'
+import { parsePlace } from '@/lib/evidence/place'
+
 /** The parts of a block read this model uses. */
 export interface BlockLike {
   blockType?: string | null
@@ -79,14 +82,6 @@ export interface AdjustedLike {
   }>
 }
 
-/** Where a value was read in a document: the address, the page, the box. */
-export interface Place {
-  document: string
-  page: number
-  /** Left, top, right, bottom as fractions of the page; null when not given. */
-  box: [number, number, number, number] | null
-}
-
 export type Layer =
   'metric' | 'standardized' | 'reported' | 'adjusted' | 'adjustment'
 
@@ -153,34 +148,6 @@ const asNumbers = (value: unknown): number[] | null =>
   Array.isArray(value) && value.every((v) => typeof v === 'number')
     ? (value as number[])
     : null
-
-/**
- * Read a document address of the form `https://…/report.pdf#page=9&box=l,t,r,b`.
- * Null for anything without a page: a filed fact has no place in a document.
- */
-export function parsePlace(locator: unknown): Place | null {
-  if (typeof locator !== 'string' || !locator.includes('#')) return null
-  const [document, tail] = [
-    locator.slice(0, locator.indexOf('#')),
-    locator.slice(locator.indexOf('#') + 1),
-  ]
-  // Only a web address is ever offered as a link.
-  if (!/^https?:\/\//i.test(document)) return null
-  const params = new URLSearchParams(tail)
-  const page = Number(params.get('page'))
-  if (!Number.isInteger(page) || page < 1) return null
-  const parts = (params.get('box') ?? '').split(',').map(Number)
-  const box =
-    parts.length === 4 && parts.every((n) => Number.isFinite(n))
-      ? (parts as [number, number, number, number])
-      : null
-  return { document, page, box }
-}
-
-/** The address a browser opens at the page the value was read from. */
-export function placeHref(place: Place): string {
-  return `${place.document}#page=${place.page}`
-}
 
 const SECTION_NAMES: Record<string, string> = {
   income_statement: 'Income statement',

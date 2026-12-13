@@ -11,6 +11,21 @@ import { Trail } from '../Trail'
 const loadMapping = vi.hoisted(() => vi.fn())
 const loadChecks = vi.hoisted(() => vi.fn())
 
+// The page drawing has its own tests; here it is a mark of what it was given.
+vi.mock('@/components/evidence/PagePlace', () => ({
+  PagePlace: ({
+    graphId,
+    place,
+  }: {
+    graphId: string
+    place: { document: string; page: number }
+  }) => (
+    <div data-testid="page-place">
+      {graphId} {place.document} {place.page}
+    </div>
+  ),
+}))
+
 vi.mock('@/lib/standardization/load', () => ({
   MAX_COMPANIES: 8,
   loadMapping,
@@ -89,7 +104,11 @@ const facts: Record<string, FactNode> = {
     name: 'Sales',
     value: 100e6,
     layer: 'reported',
-    place: { document: 'https://example.com/ar.pdf', page: 6, box: null },
+    place: {
+      document: 'https://example.com/ar.pdf',
+      page: 6,
+      box: [0.79, 0.29, 0.82, 0.3],
+    },
   }),
 }
 
@@ -262,7 +281,15 @@ describe('ComparisonTable with more than one report for a company', () => {
 
 describe('Trail', () => {
   it('asks for a number before anything is chosen', () => {
-    render(<Trail facts={facts} rootId={null} company={null} loading={false} />)
+    render(
+      <Trail
+        graphId="g1"
+        facts={facts}
+        rootId={null}
+        company={null}
+        loading={false}
+      />
+    )
     expect(
       screen.getByText('Choose a number in the table.')
     ).toBeInTheDocument()
@@ -270,7 +297,13 @@ describe('Trail', () => {
 
   it('walks from a framework line to the page it was read from', () => {
     render(
-      <Trail facts={facts} rootId="f-rev" company={acme} loading={false} />
+      <Trail
+        graphId="g1"
+        facts={facts}
+        rootId="f-rev"
+        company={acme}
+        loading={false}
+      />
     )
 
     expect(
@@ -282,13 +315,46 @@ describe('Trail', () => {
     )
 
     expect(
-      screen.getByRole('link', { name: 'Open the document at page 6' })
-    ).toHaveAttribute('href', 'https://example.com/ar.pdf#page=6')
+      screen.getByRole('link', { name: 'Open the report as received' })
+    ).toHaveAttribute('href', `/reports/${acme.sourceReportId}`)
+
+    // The page opens over the comparison, and only when asked for.
+    expect(screen.queryByTestId('page-place')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Show the page' }))
+    expect(screen.getByTestId('page-place')).toHaveTextContent(
+      'g1 https://example.com/ar.pdf 6'
+    )
+  })
+
+  it('offers no link to a report that was replaced since', () => {
+    render(
+      <Trail
+        graphId="g1"
+        facts={facts}
+        rootId="f-rev"
+        company={{ ...acme, sourceMissing: true }}
+        loading={false}
+      />
+    )
+    fireEvent.click(
+      screen.getByRole('button', { name: /Sales.*reported · p\.6/ })
+    )
+
+    expect(
+      screen.getByText(/Read from page 6 of the document/)
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('link')).toBeNull()
   })
 
   it('shows an adjustment with its reason and that it awaits acceptance', () => {
     render(
-      <Trail facts={facts} rootId="x-cost" company={acme} loading={false} />
+      <Trail
+        graphId="g1"
+        facts={facts}
+        rootId="x-cost"
+        company={acme}
+        loading={false}
+      />
     )
 
     expect(
@@ -302,7 +368,9 @@ describe('Trail', () => {
   })
 
   it('says so while the received report is still being read', () => {
-    render(<Trail facts={facts} rootId="f-rev" company={acme} loading />)
+    render(
+      <Trail graphId="g1" facts={facts} rootId="f-rev" company={acme} loading />
+    )
     expect(
       screen.getByText('Reading the report as received…')
     ).toBeInTheDocument()
@@ -311,6 +379,7 @@ describe('Trail', () => {
   it('says the trail stops when the received report is gone', () => {
     render(
       <Trail
+        graphId="g1"
         facts={facts}
         rootId="f-rev"
         company={{ ...acme, sourceMissing: true }}

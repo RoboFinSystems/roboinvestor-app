@@ -9,8 +9,6 @@ import {
   indexReceived,
   indexStandardized,
   missingSources,
-  parsePlace,
-  placeHref,
   shortName,
   valueAt,
 } from '../model'
@@ -126,36 +124,6 @@ const metrics: BlockLike = {
     },
   },
 }
-
-describe('parsePlace', () => {
-  it('reads the page and the box from a document address', () => {
-    expect(
-      parsePlace('https://example.com/ar.pdf#page=9&box=0.79,0.29,0.82,0.3')
-    ).toEqual({
-      document: 'https://example.com/ar.pdf',
-      page: 9,
-      box: [0.79, 0.29, 0.82, 0.3],
-    })
-  })
-
-  it('keeps a page with no box, and links to the page only', () => {
-    const place = parsePlace('https://example.com/ar.pdf#page=12')
-    expect(place).toEqual({
-      document: 'https://example.com/ar.pdf',
-      page: 12,
-      box: null,
-    })
-    expect(placeHref(place!)).toBe('https://example.com/ar.pdf#page=12')
-  })
-
-  it('is null without a page, and for anything that is not a web address', () => {
-    expect(parsePlace('https://example.com/ar.pdf')).toBeNull()
-    expect(parsePlace('https://example.com/ar.pdf#box=1,2,3,4')).toBeNull()
-    expect(parsePlace('javascript:alert(1)#page=1')).toBeNull()
-    expect(parsePlace('Stated on the balance sheet')).toBeNull()
-    expect(parsePlace(null)).toBeNull()
-  })
-})
 
 describe('frameworkRows', () => {
   it('lists lines in the framework order, marks totals, and skips headings', () => {

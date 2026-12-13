@@ -35,6 +35,13 @@ export function proxy(request: NextRequest) {
   // in connect-src (the fetch) and img-src (images embedded in the fetched HTML).
   const SEC_FILING_ASSETS = 'https://public.robosystems.ai'
 
+  // A stored document's file is read straight from the presigned link the API
+  // returns for the user-data bucket, which comes back in either the global or
+  // the us-east-1 regional S3 host form. roboledger-app's proxy.ts carries the
+  // same constant for its uploads.
+  const S3_DOCUMENT_HOSTS =
+    'https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com'
+
   const API_ORIGIN = configuredApiOrigin()
 
   // Comprehensive CSP configuration for modern web apps
@@ -83,6 +90,7 @@ export function proxy(request: NextRequest) {
         RESEARCH_ASSETS +
         ' ' +
         SEC_FILING_ASSETS +
+        ` ${S3_DOCUMENT_HOSTS}` +
         (API_ORIGIN ? ` ${API_ORIGIN}` : '')
       : "connect-src 'self' " +
         'https://api.robosystems.ai https://staging.api.robosystems.ai ' +
@@ -93,6 +101,7 @@ export function proxy(request: NextRequest) {
         RESEARCH_ASSETS +
         ' ' +
         SEC_FILING_ASSETS +
+        ` ${S3_DOCUMENT_HOSTS}` +
         (API_ORIGIN ? ` ${API_ORIGIN}` : ''),
 
     // Frame sources - Allow Cloudflare CAPTCHA and common embeds

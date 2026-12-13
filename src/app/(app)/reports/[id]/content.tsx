@@ -17,7 +17,9 @@
  * browser fetch is blocked. The proxy requires the session bearer token.
  */
 
+import { PagePlace } from '@/components/evidence/PagePlace'
 import { useInvestorGraph } from '@/hooks/useInvestorGraph'
+import { parsePlace, placeFileName, placeHref } from '@/lib/evidence/place'
 import {
   reportAnchorNote,
   reportExampleQuestions,
@@ -34,7 +36,7 @@ import {
   useGraphContext,
 } from '@robosystems/core'
 import { Alert, Card, Spinner } from '@robosystems/core/ui'
-import type { NormalizedReport } from '@robosystems/report-components'
+import type { Fact, NormalizedReport } from '@robosystems/report-components'
 import {
   reportSections,
   ReportView,
@@ -98,6 +100,41 @@ export default function ReceivedReportContent({
   useEffect(() => {
     if (report) setSelectedSectionId(reportSections(report)[0]?.id ?? null)
   }, [report])
+
+  // The documents this report's values were read from, by how many values each
+  // gave: named at the top, so the reader knows a value can show its page.
+  const sourceDocuments = useMemo(() => {
+    const found = new Map<
+      string,
+      { id: string; name: string; href: string | null; values: number }
+    >()
+    for (const fact of report?.facts ?? []) {
+      const place = parsePlace(fact.provenance?.source)
+      if (!place) continue
+      const held = found.get(place.document)
+      if (held) held.values += 1
+      else
+        found.set(place.document, {
+          id: place.document,
+          name: placeFileName(place),
+          href: placeHref({ ...place, page: 1 }),
+          values: 1,
+        })
+    }
+    return [...found.values()].sort((a, b) => b.values - a.values)
+  }, [report])
+
+  // A value read from a document names its page, and often the box around it:
+  // the inspector draws that page from the copy of the document stored here.
+  const renderEvidence = useCallback(
+    (fact: Fact) => {
+      const place = parsePlace(fact.provenance?.source)
+      return graphId && place ? (
+        <PagePlace graphId={graphId} place={place} />
+      ) : null
+    },
+    [graphId]
+  )
 
   // Each load gets a sequence number; a load that is no longer the latest (the
   // graph or report changed underneath it) drops its results.
@@ -239,6 +276,29 @@ export default function ReceivedReportContent({
             {meta.entityName ? ` from ${meta.entityName}` : ''}
             {received ? ` — received ${received}` : ''}
           </span>
+          {sourceDocuments.map((document) => (
+            <p
+              key={document.id}
+              className="mt-2 text-sm text-gray-700 dark:text-gray-300"
+            >
+              {document.values} {document.values === 1 ? 'value' : 'values'}{' '}
+              read from{' '}
+              {document.href ? (
+                <a
+                  href={document.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary-500 hover:text-primary-400 font-medium break-all underline"
+                >
+                  {document.name}
+                </a>
+              ) : (
+                <span className="font-medium break-all">{document.name}</span>
+              )}
+              . Click a value in a statement to see where on the page it was
+              read.
+            </p>
+          ))}
         </Card>
       )}
 
@@ -335,7 +395,12 @@ export default function ReceivedReportContent({
             </aside>
           )}
           <div className="rs-report-scope min-w-0 flex-1">
-            {activeSlice && <ReportView report={activeSlice} />}
+            {activeSlice && (
+              <ReportView
+                report={activeSlice}
+                renderEvidence={renderEvidence}
+              />
+            )}
           </div>
         </div>
       )}
