@@ -254,6 +254,7 @@ export function Trail({
                 </p>
                 <Modal
                   show={pageOpen}
+                  dismissible
                   onClose={() => setPageOpen(false)}
                   size="5xl"
                 >
