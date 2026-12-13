@@ -1,13 +1,15 @@
 'use client'
 
-import { placeHref } from '@/lib/evidence/place'
+import { PagePlace } from '@/components/evidence/PagePlace'
 import type { Company } from '@/lib/standardization/load'
 import type { FactNode } from '@/lib/standardization/model'
 import { formatFact } from '@/lib/standardization/model'
+import { Modal, ModalBody, ModalHeader } from '@robosystems/core/ui'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 
 interface TrailProps {
+  graphId: string
   facts: Record<string, FactNode>
   rootId: string | null
   company: Company | null
@@ -148,9 +150,19 @@ function TrailNode({
  * What a number was made from, down to the value the company reported, and
  * where that value was read: a page of a document, or the filing as tagged.
  */
-export function Trail({ facts, rootId, company, loading }: TrailProps) {
+export function Trail({
+  graphId,
+  facts,
+  rootId,
+  company,
+  loading,
+}: TrailProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null)
   useEffect(() => setSelectedId(null), [rootId])
+  // The page a value was read from opens over the comparison, and closes with
+  // the line it belongs to.
+  const [pageOpen, setPageOpen] = useState(false)
+  useEffect(() => setPageOpen(false), [selectedId])
 
   const selected = selectedId ? facts[selectedId] : null
 
@@ -218,35 +230,48 @@ export function Trail({ facts, rootId, company, loading }: TrailProps) {
               {selected.qname}
             </p>
             {selected.place ? (
-              <p className="mt-1">
-                Read from page {selected.place.page} of the document the company
-                sent.
-                {company?.sourceReportId && !company.sourceMissing && (
-                  <>
-                    {' '}
+              <>
+                <p className="mt-1">
+                  Read from page {selected.place.page} of the document the
+                  company sent.
+                </p>
+                <p className="mt-1 flex flex-wrap gap-x-3 gap-y-1">
+                  <button
+                    type="button"
+                    onClick={() => setPageOpen(true)}
+                    className="text-primary-500 hover:text-primary-400 underline"
+                  >
+                    Show the page
+                  </button>
+                  {company?.sourceReportId && !company.sourceMissing && (
                     <Link
                       href={`/reports/${company.sourceReportId}`}
                       className="text-primary-500 hover:text-primary-400 underline"
                     >
                       Open the report as received
                     </Link>
-                    , where each value shows its place on the page.
-                  </>
-                )}
-                {placeHref(selected.place) && (
-                  <>
-                    {' '}
-                    <a
-                      href={placeHref(selected.place) ?? undefined}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary-500 hover:text-primary-400 break-all underline"
-                    >
-                      Open the document at page {selected.place.page}
-                    </a>
-                  </>
-                )}
-              </p>
+                  )}
+                </p>
+                <Modal
+                  show={pageOpen}
+                  onClose={() => setPageOpen(false)}
+                  size="5xl"
+                >
+                  <ModalHeader>
+                    {selected.name} · {formatFact(selected)}
+                    {company ? ` · ${company.name}` : ''}
+                  </ModalHeader>
+                  <ModalBody>
+                    {pageOpen && (
+                      <PagePlace
+                        graphId={graphId}
+                        place={selected.place}
+                        roomy
+                      />
+                    )}
+                  </ModalBody>
+                </Modal>
+              </>
             ) : (
               <p className="mt-1">
                 {selected.layer === 'reported'

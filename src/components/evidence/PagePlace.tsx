@@ -26,12 +26,16 @@ const clamp = (n: number): number => Math.min(1, Math.max(0, n))
 export function PagePlace({
   graphId,
   place,
+  roomy = false,
 }: {
   graphId: string
   place: Place
+  /** Where the page has a window of its own: a taller frame, the whole page. */
+  roomy?: boolean
 }) {
   const [state, setState] = useState<State>('looking')
-  const [whole, setWhole] = useState(false)
+  // A window of its own is wide enough to read the whole page at once.
+  const [whole, setWhole] = useState(roomy)
   const canvas = useRef<HTMLCanvasElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const { document: source, page, box } = place
@@ -103,7 +107,9 @@ export function PagePlace({
         ref={frame}
         data-testid="page-frame"
         hidden={!showing}
-        className="mt-2 max-h-[28rem] overflow-auto rounded border border-gray-300 bg-white dark:border-gray-600"
+        className={`mt-2 overflow-auto rounded border border-gray-300 bg-white dark:border-gray-600 ${
+          roomy ? 'max-h-[62vh]' : 'max-h-[28rem]'
+        }`}
       >
         <div
           className="relative"
