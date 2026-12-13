@@ -19,7 +19,7 @@
 
 import { PagePlace } from '@/components/evidence/PagePlace'
 import { useInvestorGraph } from '@/hooks/useInvestorGraph'
-import { parsePlace } from '@/lib/evidence/place'
+import { parsePlace, placeFileName, placeHref } from '@/lib/evidence/place'
 import {
   reportAnchorNote,
   reportExampleQuestions,
@@ -99,6 +99,28 @@ export default function ReceivedReportContent({
 
   useEffect(() => {
     if (report) setSelectedSectionId(reportSections(report)[0]?.id ?? null)
+  }, [report])
+
+  // The documents this report's values were read from, by how many values each
+  // gave: named at the top, so the reader knows a value can show its page.
+  const sourceDocuments = useMemo(() => {
+    const found = new Map<
+      string,
+      { name: string; href: string | null; values: number }
+    >()
+    for (const fact of report?.facts ?? []) {
+      const place = parsePlace(fact.provenance?.source)
+      if (!place) continue
+      const held = found.get(place.document)
+      if (held) held.values += 1
+      else
+        found.set(place.document, {
+          name: placeFileName(place),
+          href: placeHref({ ...place, page: 1 }),
+          values: 1,
+        })
+    }
+    return [...found.values()].sort((a, b) => b.values - a.values)
   }, [report])
 
   // A value read from a document names its page, and often the box around it:
@@ -253,6 +275,28 @@ export default function ReceivedReportContent({
             {meta.entityName ? ` from ${meta.entityName}` : ''}
             {received ? ` — received ${received}` : ''}
           </span>
+          {sourceDocuments.map((document) => (
+            <p
+              key={document.name}
+              className="mt-2 text-sm text-gray-700 dark:text-gray-300"
+            >
+              {document.values} values read from{' '}
+              {document.href ? (
+                <a
+                  href={document.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary-500 hover:text-primary-400 font-medium break-all underline"
+                >
+                  {document.name}
+                </a>
+              ) : (
+                <span className="font-medium break-all">{document.name}</span>
+              )}
+              . Click a value in a statement to see where on the page it was
+              read.
+            </p>
+          ))}
         </Card>
       )}
 
