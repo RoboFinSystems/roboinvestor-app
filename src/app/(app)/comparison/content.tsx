@@ -5,8 +5,10 @@
  *
  * A view beside a chat: the framework, the mappings, the adjustments and the
  * judgements on failing totals are all made by asking, and this page reads
- * them back. It records nothing. It reads again when the window regains
- * focus, so what was just said in a chat shows on return.
+ * them back. The one thing it records is a mapping's review. While it is on
+ * screen it reads again every few seconds, and at once when the window or the
+ * tab comes back, so what was just said in a chat beside it shows without a
+ * click.
  */
 
 import DocsLink from '@/components/DocsLink'
@@ -35,8 +37,10 @@ import { HiExclamationCircle, HiRefresh, HiTable } from 'react-icons/hi'
 
 type View = 'comparison' | 'mappings' | 'checks'
 
-/** The least time between two reads the window's focus sets off. */
-const REFOCUS_MS = 15_000
+/** The least time between two reads coming back to the page sets off. */
+const REFOCUS_MS = 2_000
+/** How often the page reads again while it is on screen. */
+const WATCH_MS = 10_000
 
 export default function ComparisonContent() {
   const graphId = useInvestorGraph()?.graphId
@@ -128,11 +132,29 @@ export default function ComparisonContent() {
   }, [load])
 
   useEffect(() => {
-    const onFocus = () => {
-      if (Date.now() - lastLoad.current >= REFOCUS_MS) void load(true)
+    // Coming back to the window or the tab reads at once; a page left on
+    // screen beside a chat reads on a timer. A hidden tab reads nothing.
+    const onReturn = () => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastLoad.current >= REFOCUS_MS
+      )
+        void load(true)
     }
-    window.addEventListener('focus', onFocus)
-    return () => window.removeEventListener('focus', onFocus)
+    const watch = window.setInterval(() => {
+      if (
+        document.visibilityState === 'visible' &&
+        Date.now() - lastLoad.current >= WATCH_MS
+      )
+        void load(true)
+    }, WATCH_MS)
+    window.addEventListener('focus', onReturn)
+    document.addEventListener('visibilitychange', onReturn)
+    return () => {
+      window.clearInterval(watch)
+      window.removeEventListener('focus', onReturn)
+      document.removeEventListener('visibilitychange', onReturn)
+    }
   }, [load])
 
   const facts = useMemo(
