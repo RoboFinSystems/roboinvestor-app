@@ -4,6 +4,7 @@ import {
   applyAdjusted,
   formatFact,
   formatMillions,
+  formatStored,
   frameworkRows,
   groupRules,
   indexReceived,
@@ -304,6 +305,18 @@ describe('formatting', () => {
     expect(formatMillions(26_485_000_000)).toBe('26,485')
     expect(formatMillions(-3_669_000_000)).toBe('(3,669)')
     expect(formatMillions(null)).toBe('–')
+  })
+
+  it('states a stored value in full, in the form its unit calls for', () => {
+    expect(formatStored(-13_769_000_000, 'EUR')).toBe('(€13,769,000,000)')
+    expect(formatStored(27_376_000_000, 'iso4217:USD')).toBe('$27,376,000,000')
+    expect(formatStored(91_354_000_000, 'CHF')).toBe('CHF 91,354,000,000')
+    expect(formatStored(3.14, 'EUR/shares')).toBe('€3.14 per share')
+    expect(formatStored(1_250_000, 'shares')).toBe('1,250,000 shares')
+    expect(formatStored(-0.125, 'pure')).toBe('(0.125)')
+    expect(formatStored(42, null)).toBe('42')
+    expect(formatStored(7, 'widgets')).toBe('7 widgets')
+    expect(formatStored(null, 'EUR')).toBe('')
   })
 
   it('states a measure by its type', () => {

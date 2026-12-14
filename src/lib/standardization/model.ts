@@ -396,6 +396,40 @@ export function formatMillions(value: number | null | undefined): string {
   return value < 0 ? `(${text})` : text
 }
 
+/**
+ * A fact's value in full, as it is stored, in the form its unit calls for: a
+ * currency amount with the currency's own sign and a negative in parentheses,
+ * an amount per share marked as one, and any other number grouped with its
+ * unit beside it. Nothing is scaled or rounded away.
+ */
+export function formatStored(
+  value: number | null | undefined,
+  unit: string | null | undefined
+): string {
+  if (value == null) return ''
+  const [measure, per] = (unit ?? '').replace(/^iso4217:/i, '').split('/')
+  const places = { minimumFractionDigits: 0, maximumFractionDigits: 6 }
+  if (/^[A-Za-z]{3}$/.test(measure)) {
+    try {
+      const amount = new Intl.NumberFormat('en-US', {
+        style: 'currency',
+        currency: measure.toUpperCase(),
+        currencySign: 'accounting',
+        ...places,
+      })
+        .format(value)
+        // A code with no sign of its own is set off by a no-break space.
+        .replace(/\u00a0/g, ' ')
+      return per ? `${amount} per ${per.replace(/s$/, '')}` : amount
+    } catch {
+      // Three letters that are not a currency: stated plainly below.
+    }
+  }
+  const plain = new Intl.NumberFormat('en-US', places).format(Math.abs(value))
+  const signed = value < 0 ? `(${plain})` : plain
+  return unit && unit !== 'pure' ? `${signed} ${unit}` : signed
+}
+
 /** A fact's value as the table states it. */
 export function formatFact(
   node: Pick<FactNode, 'value' | 'itemType' | 'unit'>
