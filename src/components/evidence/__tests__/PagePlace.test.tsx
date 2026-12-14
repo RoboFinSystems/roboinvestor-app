@@ -22,6 +22,75 @@ const boxed: Place = {
 describe('PagePlace', () => {
   beforeEach(() => vi.clearAllMocks())
 
+  const aspects: Array<[string, string]> = [
+    ['Concept', 'acme:Sales'],
+    ['Value', '-13769000000'],
+  ]
+
+  /** Where the frame and the value sit on screen when the value is clicked. */
+  function place(
+    frame: { top: number; bottom: number; left: number; right: number },
+    value: { top: number; bottom: number; left: number; right: number }
+  ) {
+    screen.getByTestId('page-frame').getBoundingClientRect = () =>
+      frame as DOMRect
+    screen.getByTestId('value-box').getBoundingClientRect = () =>
+      value as DOMRect
+  }
+
+  async function drawn() {
+    storedDocumentFor.mockResolvedValue({ id: 'doc_1', fileName: 'ar.pdf' })
+    documentBytes.mockResolvedValue(new Uint8Array([1]))
+    drawPdfPage.mockResolvedValue(undefined)
+    render(<PagePlace graphId="g1" place={boxed} aspects={aspects} />)
+    return screen.findByTestId('value-box')
+  }
+
+  it('shows what the value states when its box is clicked, and hides it again', async () => {
+    const box = await drawn()
+    expect(box.tagName).toBe('BUTTON')
+    expect(screen.queryByTestId('value-aspects')).not.toBeInTheDocument()
+
+    place(
+      { top: 0, bottom: 800, left: 0, right: 1000 },
+      { top: 100, bottom: 120, left: 200, right: 260 }
+    )
+    fireEvent.click(box)
+    const shown = screen.getByTestId('value-aspects')
+    expect(shown).toHaveTextContent('acme:Sales')
+    expect(shown).toHaveTextContent('-13769000000')
+    // Room beneath and to the right: it hangs from the value's lower left.
+    expect(shown.style.top).not.toBe('')
+    expect(shown.style.left).not.toBe('')
+    expect(shown.style.bottom).toBe('')
+    expect(shown.style.right).toBe('')
+
+    fireEvent.click(box)
+    expect(screen.queryByTestId('value-aspects')).not.toBeInTheDocument()
+  })
+
+  it('opens above a value near the bottom of the frame, and leftward near its right edge', async () => {
+    const box = await drawn()
+    place(
+      { top: 0, bottom: 800, left: 0, right: 1000 },
+      { top: 740, bottom: 760, left: 900, right: 960 }
+    )
+    fireEvent.click(box)
+    const shown = screen.getByTestId('value-aspects')
+    expect(shown.style.bottom).not.toBe('')
+    expect(shown.style.right).not.toBe('')
+    expect(shown.style.top).toBe('')
+    expect(shown.style.left).toBe('')
+  })
+
+  it('keeps the box a plain mark when there is nothing to state', async () => {
+    storedDocumentFor.mockResolvedValue({ id: 'doc_1', fileName: 'ar.pdf' })
+    documentBytes.mockResolvedValue(new Uint8Array([1]))
+    drawPdfPage.mockResolvedValue(undefined)
+    render(<PagePlace graphId="g1" place={boxed} />)
+    expect((await screen.findByTestId('value-box')).tagName).toBe('DIV')
+  })
+
   it('draws the page from the stored copy, with the box around the value', async () => {
     const file = new Uint8Array([1, 2, 3])
     storedDocumentFor.mockResolvedValue({ id: 'doc_1', fileName: 'ar.pdf' })

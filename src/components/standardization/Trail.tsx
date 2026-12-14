@@ -1,6 +1,8 @@
 'use client'
 
+import type { Aspect } from '@/components/evidence/PagePlace'
 import { PagePlace } from '@/components/evidence/PagePlace'
+import { placeFileName } from '@/lib/evidence/place'
 import type { Company } from '@/lib/standardization/load'
 import type { FactNode } from '@/lib/standardization/model'
 import { formatFact } from '@/lib/standardization/model'
@@ -18,6 +20,24 @@ interface TrailProps {
 }
 
 const day = (value: string | null): string => (value ? value.slice(0, 10) : '')
+
+/** What a reported fact states about itself, as it is stored: nothing scaled. */
+function factAspects(node: FactNode, company: Company | null): Aspect[] {
+  const place = node.place
+  const rows: Array<[string, string | null]> = [
+    ['Concept', node.qname],
+    ['Label', node.name],
+    ['Value', node.value == null ? null : String(node.value)],
+    ['Unit', node.unit],
+    ['Period end', day(node.periodEnd) || null],
+    ['Entity', company?.name ?? null],
+    ['Page', place ? String(place.page) : null],
+    ['Box', place?.box ? place.box.map((n) => n.toFixed(4)).join(', ') : null],
+    ['Document', place ? placeFileName(place) : null],
+    ['Fact', node.id],
+  ]
+  return rows.filter((row): row is Aspect => !!row[1])
+}
 
 function tagOf(node: FactNode): { text: string; tone: string } {
   const amber =
@@ -268,6 +288,7 @@ export function Trail({
                         graphId={graphId}
                         place={selected.place}
                         roomy
+                        aspects={factAspects(selected, company)}
                       />
                     )}
                   </ModalBody>
