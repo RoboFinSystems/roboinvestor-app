@@ -2,13 +2,12 @@ import type { NextRequest } from 'next/server'
 import { NextResponse } from 'next/server'
 
 /**
- * The origin of the API this deployment talks to, so a deployment pointed at
- * its own API (staging, a fork, a self-hosted image) is not refused by
- * `connect-src`. Returns '' when unset or not an http(s) URL — the Docker
- * image's unreplaced placeholder included.
+ * The origin of a URL this deployment is configured with, so a deployment
+ * pointed at its own API or storage (staging, a fork, a self-hosted image) is
+ * not refused by `connect-src`. Returns '' when unset or not an http(s) URL —
+ * the Docker image's unreplaced placeholder included.
  */
-function configuredApiOrigin(): string {
-  const raw = process.env.NEXT_PUBLIC_ROBOSYSTEMS_API_URL
+function configuredOrigin(raw: string | undefined): string {
   if (!raw) return ''
   try {
     const url = new URL(raw)
@@ -42,7 +41,15 @@ export function proxy(request: NextRequest) {
   const S3_DOCUMENT_HOSTS =
     'https://*.s3.amazonaws.com https://*.s3.us-east-1.amazonaws.com'
 
-  const API_ORIGIN = configuredApiOrigin()
+  const API_ORIGIN = configuredOrigin(
+    process.env.NEXT_PUBLIC_ROBOSYSTEMS_API_URL
+  )
+
+  // Where presigned document links point when storage is not AWS S3 (the
+  // development stack's S3 server, a self-host's own).
+  const STORAGE_ORIGIN = configuredOrigin(
+    process.env.NEXT_PUBLIC_S3_ENDPOINT_URL
+  )
 
   // Comprehensive CSP configuration for modern web apps
   const cspDirectives = [
@@ -91,7 +98,8 @@ export function proxy(request: NextRequest) {
         ' ' +
         SEC_FILING_ASSETS +
         ` ${S3_DOCUMENT_HOSTS}` +
-        (API_ORIGIN ? ` ${API_ORIGIN}` : '')
+        (API_ORIGIN ? ` ${API_ORIGIN}` : '') +
+        (STORAGE_ORIGIN ? ` ${STORAGE_ORIGIN}` : '')
       : "connect-src 'self' " +
         'https://api.robosystems.ai https://staging.api.robosystems.ai ' +
         'https://cloudflareinsights.com https://static.cloudflareinsights.com ' +
@@ -102,7 +110,8 @@ export function proxy(request: NextRequest) {
         ' ' +
         SEC_FILING_ASSETS +
         ` ${S3_DOCUMENT_HOSTS}` +
-        (API_ORIGIN ? ` ${API_ORIGIN}` : ''),
+        (API_ORIGIN ? ` ${API_ORIGIN}` : '') +
+        (STORAGE_ORIGIN ? ` ${STORAGE_ORIGIN}` : ''),
 
     // Frame sources - Allow Cloudflare CAPTCHA and common embeds
     "frame-src 'self' " +

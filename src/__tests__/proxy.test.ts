@@ -29,6 +29,20 @@ describe('proxy CSP connect-src', () => {
     const res = proxy(new NextRequest('https://roboinvestor.ai/home'))
     expect(connectSrc(res)).not.toContain('PLACEHOLDER')
   })
+  it('allows the storage endpoint this deployment is configured for', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_S3_ENDPOINT_URL', 'http://localhost:8333')
+    const res = proxy(new NextRequest('https://roboinvestor.ai/comparison'))
+    expect(connectSrc(res).split(' ')).toContain('http://localhost:8333')
+  })
+
+  it('ignores an unreplaced storage placeholder', () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('NEXT_PUBLIC_S3_ENDPOINT_URL', '__PLACEHOLDER_S3_ENDPOINT_URL__')
+    const res = proxy(new NextRequest('https://roboinvestor.ai/comparison'))
+    expect(connectSrc(res)).not.toContain('PLACEHOLDER')
+  })
+
   it('allows a stored document to be read from its presigned link', () => {
     vi.stubEnv('NODE_ENV', 'production')
     const res = proxy(new NextRequest('https://roboinvestor.ai/comparison'))
