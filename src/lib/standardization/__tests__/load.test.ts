@@ -4,7 +4,9 @@ import {
   loadChecks,
   loadComparison,
   loadMapping,
+  MappingChangedError,
   MAX_COMPANIES,
+  reviewMapping,
 } from '../load'
 
 const investor = vi.hoisted(() => ({
@@ -14,6 +16,7 @@ const investor = vi.hoisted(() => ({
   getStandardization: vi.fn(),
   getAdjustedReport: vi.fn(),
   getCheckDispositions: vi.fn(),
+  reviewReportMapping: vi.fn(),
 }))
 const ledger = vi.hoisted(() => ({
   listReports: vi.fn(),
@@ -58,7 +61,8 @@ const record = (
 /** The mappings as the list reads them: each names the reports it made. */
 const mappingsOf = (
   records: Array<ReturnType<typeof record>>,
-  named: Record<string, string> = names
+  named: Record<string, string> = names,
+  now: { version: number; status: string } = { version: 2, status: 'draft' }
 ) => {
   const byEntity = new Map<string, Array<ReturnType<typeof record>>>()
   for (const r of records)
@@ -69,6 +73,8 @@ const mappingsOf = (
       entityId,
       entityName: named[entityId] ?? `Company ${entityId.replace('ent-', '')}`,
       targetTaxonomyId: 'tax-fw',
+      version: now.version,
+      status: now.status,
       standardizedReports: made.map((r) => ({
         reportId: r.reportId,
         sourceReportId: r.sourceReportId,
@@ -227,6 +233,40 @@ describe('loadComparison', () => {
     expect(acme.column.byPeriod['2024-12-31']['fw:Revenue']).toBe('f-acme')
     expect(result.facts['f-beta'].value).toBe(5e6)
   })
+
+  it.each([
+    // A review recorded after the report was made, on the version it was made with.
+    [{ version: 2, status: 'reviewed' }, 'draft', true],
+    // The mapping changed since: the report keeps what its own version was.
+    [{ version: 3, status: 'reviewed' }, 'draft', false],
+    [{ version: 3, status: 'draft' }, 'reviewed', true],
+    // A review taken back on the version the report was made with.
+    [{ version: 2, status: 'draft' }, 'reviewed', false],
+  ])(
+    'reads a column as reviewed from the mapping as it stands (%o, made as %s)',
+    async (now, madeAs, reviewed) => {
+      ledger.listReports.mockResolvedValue([
+        report('rpt-std-24', 'uploaded'),
+        report('rpt-src', 'uploaded'),
+      ])
+      const made = {
+        ...record('rpt-std-24', 'ent-1', '2024-12-31', 'rpt-src'),
+        mappingStatus: madeAs,
+      }
+      investor.listReportMappings.mockResolvedValue(
+        mappingsOf([made] as never, names, now)
+      )
+      investor.getStandardization.mockResolvedValue(made)
+      ledger.getReportPackage.mockResolvedValue(
+        packageFor('f-acme', '2024-12-31')
+      )
+      investor.getAdjustedReport.mockRejectedValue(new Error('none'))
+
+      const result = await loadComparison('kg-fund')
+
+      expect(result.companies[0].mappingReviewed).toBe(reviewed)
+    }
+  )
 
   it("shows another of a company's reports when the address names it", async () => {
     ledger.listReports.mockResolvedValue([])
@@ -411,4 +451,46 @@ describe('loadChecks', () => {
       [null, false],
     ])
   })
+})
+
+describe('reviewMapping', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('records a review of the version the reader had on screen', async () => {
+    investor.getReportMapping.mockResolvedValue({ version: 3 })
+    investor.reviewReportMapping.mockResolvedValue({})
+
+    await reviewMapping('kg-fund', 'map-1', 3, 'reviewed', '  Read it.  ')
+
+    expect(investor.getReportMapping).toHaveBeenCalledWith('kg-fund', 'map-1')
+    expect(investor.reviewReportMapping).toHaveBeenCalledWith('kg-fund', {
+      mapping_id: 'map-1',
+      status: 'reviewed',
+      note: 'Read it.',
+    })
+  })
+
+  it('sends no note when none was typed', async () => {
+    investor.getReportMapping.mockResolvedValue({ version: 3 })
+    investor.reviewReportMapping.mockResolvedValue({})
+
+    await reviewMapping('kg-fund', 'map-1', 3, 'draft', '   ')
+
+    expect(investor.reviewReportMapping).toHaveBeenCalledWith('kg-fund', {
+      mapping_id: 'map-1',
+      status: 'draft',
+    })
+  })
+
+  it.each([{ version: 4 }, null])(
+    'records nothing when the mapping is no longer that version (%o)',
+    async (stored) => {
+      investor.getReportMapping.mockResolvedValue(stored)
+
+      await expect(
+        reviewMapping('kg-fund', 'map-1', 3, 'reviewed')
+      ).rejects.toBeInstanceOf(MappingChangedError)
+      expect(investor.reviewReportMapping).not.toHaveBeenCalled()
+    }
+  )
 })

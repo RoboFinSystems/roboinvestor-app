@@ -74,6 +74,9 @@ export interface Made {
   entityName: string | null
   targetTaxonomyId: string
   mappingId: string
+  /** The mapping as it stands now: its version, and whether that one is reviewed. */
+  mappingVersion: number
+  mappingStatus: string
   sourceReportId: string | null
   periodEnd: string | null
 }
@@ -91,6 +94,8 @@ export async function listStandardized(graphId: string): Promise<Made[]> {
       entityName: mapping.entityName ?? null,
       targetTaxonomyId: mapping.targetTaxonomyId,
       mappingId: mapping.mappingId,
+      mappingVersion: mapping.version,
+      mappingStatus: mapping.status,
       sourceReportId: made.sourceReportId ?? null,
       periodEnd: made.periodEnd ? String(made.periodEnd) : null,
     }))
@@ -255,7 +260,13 @@ export async function loadComparison(
       sourceMissing: !!record.sourceMissing || !sourceReportId,
       mappingId: record.mappingId ?? report.mappingId,
       mappingVersion: record.mappingVersion ?? 0,
-      mappingReviewed: record.mappingStatus === 'reviewed',
+      // A report records the state its mapping was in when it was made. A
+      // review comes after, so where the mapping is still the version the
+      // report was made with, the mapping's own state is the one to show.
+      mappingReviewed:
+        (report.mappingVersion === (record.mappingVersion ?? 0)
+          ? report.mappingStatus
+          : record.mappingStatus) === 'reviewed',
       checks: [record.checks.filter((c) => c.ok).length, record.checks.length],
       left: record.left,
       column: indexed.column,
@@ -295,6 +306,31 @@ export function loadMapping(
     company.mappingId,
     company.sourceMissing ? undefined : { reportId: company.sourceReportId }
   )
+}
+
+/** The mapping was changed after the reader's copy of it was read. */
+export class MappingChangedError extends Error {}
+
+/**
+ * Record a person's review of a mapping, or take one back, under whoever is
+ * signed in. The review is of a version: the mapping is read again first, and
+ * where it is no longer the version the reader had on screen nothing is
+ * recorded, since they would be vouching for rules they did not read.
+ */
+export async function reviewMapping(
+  graphId: string,
+  mappingId: string,
+  version: number,
+  status: 'reviewed' | 'draft',
+  note?: string
+): Promise<void> {
+  const stored = await clients.investor.getReportMapping(graphId, mappingId)
+  if (!stored || stored.version !== version) throw new MappingChangedError()
+  await clients.investor.reviewReportMapping(graphId, {
+    mapping_id: mappingId,
+    status,
+    ...(note?.trim() ? { note: note.trim() } : {}),
+  })
 }
 
 export interface CompanyChecks {
