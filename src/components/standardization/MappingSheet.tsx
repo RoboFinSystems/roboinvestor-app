@@ -1,7 +1,7 @@
 'use client'
 
 import type { Company } from '@/lib/standardization/load'
-import { loadMapping } from '@/lib/standardization/load'
+import { loadMapping, reviewMapping } from '@/lib/standardization/load'
 import {
   formatMillions,
   groupRules,
@@ -9,7 +9,7 @@ import {
   valueAt,
 } from '@/lib/standardization/model'
 import type { InvestorReportMapping } from '@robosystems/client/investor'
-import { Alert, Spinner } from '@robosystems/core/ui'
+import { Alert, Button, Spinner, TextInput } from '@robosystems/core/ui'
 import { useEffect, useState } from 'react'
 import { Segmented } from './Segmented'
 
@@ -119,20 +119,30 @@ function SectionHead({
 }
 
 /**
- * One company's mapping, in the order a reviewer decides. Reviewing happens
- * in a chat; this shows what the mapping does and whether it was reviewed.
+ * One company's mapping, in the order a reviewer decides, and the one thing a
+ * reader does to it here: mark it reviewed, or take that back. The review is a
+ * person's word that they read it, so it is their own click and not something
+ * asked of a chat. Changing the mapping itself still happens in a chat.
  */
 export function MappingSheet({
   graphId,
   companies,
+  onReviewed,
 }: {
   graphId: string
   companies: Company[]
+  /** A review was recorded or taken back: what shows the mapping's state is stale. */
+  onReviewed?: () => void
 }) {
   const [entityId, setEntityId] = useState(companies[0]?.entityId ?? '')
   const [mapping, setMapping] = useState<InvestorReportMapping | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(true)
+  const [note, setNote] = useState('')
+  const [recording, setRecording] = useState(false)
+  const [reviewError, setReviewError] = useState<string | null>(null)
+  // Counts reviews recorded here, so the mapping is read again after each.
+  const [reviews, setReviews] = useState(0)
   const company =
     companies.find((c) => c.entityId === entityId) ?? companies[0] ?? null
 
@@ -144,7 +154,8 @@ export function MappingSheet({
     let cancelled = false
     setIsLoading(true)
     setError(null)
-    setMapping(null)
+    // After a review the sheet stays up while its state is read again.
+    if (reviews === 0) setMapping(null)
     loadMapping(graphId, { mappingId, sourceReportId, sourceMissing })
       .then((result) => {
         if (cancelled) return
@@ -160,7 +171,34 @@ export function MappingSheet({
     return () => {
       cancelled = true
     }
-  }, [graphId, mappingId, sourceReportId, sourceMissing])
+  }, [graphId, mappingId, sourceReportId, sourceMissing, reviews])
+
+  // Another company's mapping starts with nothing typed and nothing failed.
+  useEffect(() => {
+    setNote('')
+    setReviewError(null)
+    setReviews(0)
+  }, [mappingId])
+
+  const record = async (status: 'reviewed' | 'draft') => {
+    if (!mappingId) return
+    setRecording(true)
+    setReviewError(null)
+    try {
+      await reviewMapping(graphId, mappingId, status, note)
+      setNote('')
+      setReviews((n) => n + 1)
+      onReviewed?.()
+    } catch {
+      setReviewError(
+        status === 'reviewed'
+          ? 'The review was not recorded. Try again.'
+          : 'The review was not taken back. Try again.'
+      )
+    } finally {
+      setRecording(false)
+    }
+  }
 
   if (!company) return null
   const periods = mapping?.periods ?? []
@@ -230,6 +268,52 @@ export function MappingSheet({
                 .join(' · ')}
             </span>
           </p>
+          <div
+            className="flex flex-wrap items-center gap-3 rounded-md border border-gray-200 px-3 py-2 dark:border-gray-700"
+            aria-label="Review"
+          >
+            {mapping.status === 'reviewed' ? (
+              <>
+                <span className="text-sm text-gray-700 dark:text-gray-300">
+                  Version {mapping.version} is marked reviewed. Changing the
+                  mapping makes a new version, which starts as a draft.
+                </span>
+                <Button
+                  size="xs"
+                  color="gray"
+                  disabled={recording}
+                  onClick={() => void record('draft')}
+                >
+                  {recording ? 'Recording…' : 'Back to draft'}
+                </Button>
+              </>
+            ) : (
+              <>
+                <span className="text-sm text-gray-700 dark:text-gray-300">
+                  Read the rules below. Marking version {mapping.version}{' '}
+                  reviewed records that you did, under your account, with the
+                  time.
+                </span>
+                <TextInput
+                  sizing="sm"
+                  aria-label="A note for the record (optional)"
+                  placeholder="A note for the record (optional)"
+                  value={note}
+                  maxLength={500}
+                  onChange={(event) => setNote(event.target.value)}
+                  className="min-w-56 flex-1"
+                />
+                <Button
+                  size="xs"
+                  disabled={recording || company.sourceMissing}
+                  onClick={() => void record('reviewed')}
+                >
+                  {recording ? 'Recording…' : 'Mark reviewed'}
+                </Button>
+              </>
+            )}
+          </div>
+          {reviewError && <Alert color="failure">{reviewError}</Alert>}
           {mapping.problems.length > 0 && (
             <Alert color="warning">{mapping.problems.join(' ')}</Alert>
           )}

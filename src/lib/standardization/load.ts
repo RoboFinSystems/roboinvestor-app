@@ -297,6 +297,23 @@ export function loadMapping(
   )
 }
 
+/**
+ * Record a person's review of a mapping, or take one back. The review is of
+ * the version stored now, and it is recorded under whoever is signed in.
+ */
+export async function reviewMapping(
+  graphId: string,
+  mappingId: string,
+  status: 'reviewed' | 'draft',
+  note?: string
+): Promise<void> {
+  await clients.investor.reviewReportMapping(graphId, {
+    mapping_id: mappingId,
+    status,
+    ...(note?.trim() ? { note: note.trim() } : {}),
+  })
+}
+
 export interface CompanyChecks {
   company: Company
   /** Null when the report has no totals to check here, or the read failed. */

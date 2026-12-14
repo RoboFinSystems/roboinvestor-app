@@ -371,7 +371,11 @@ export default function ComparisonContent() {
 
           {view === 'mappings' && (
             <Card>
-              <MappingSheet graphId={graphId} companies={companies} />
+              <MappingSheet
+                graphId={graphId}
+                companies={companies}
+                onReviewed={() => void load(true)}
+              />
             </Card>
           )}
 

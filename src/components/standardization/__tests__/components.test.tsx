@@ -1,6 +1,12 @@
 import type { Company } from '@/lib/standardization/load'
 import type { FactNode, FrameworkRow } from '@/lib/standardization/model'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChecksList } from '../ChecksList'
 import { CompanyPicker } from '../CompanyPicker'
@@ -9,6 +15,7 @@ import { MappingSheet } from '../MappingSheet'
 import { Trail } from '../Trail'
 
 const loadMapping = vi.hoisted(() => vi.fn())
+const reviewMapping = vi.hoisted(() => vi.fn())
 const loadChecks = vi.hoisted(() => vi.fn())
 
 // The page drawing has its own tests; here it is a mark of what it was given.
@@ -30,6 +37,7 @@ vi.mock('@/lib/standardization/load', () => ({
   MAX_COMPANIES: 8,
   loadMapping,
   loadChecks,
+  reviewMapping,
 }))
 
 const node = (over: Partial<FactNode> & { id: string }): FactNode => ({
@@ -546,6 +554,106 @@ describe('MappingSheet', () => {
       .map((h) => h.textContent ?? '')
       .filter((t) => /item/.test(t) && !/Other/.test(t))
     expect(left).toEqual(['Large itemco:Large', 'Small itemco:Small'])
+  })
+
+  const stored = (over: Record<string, unknown> = {}) => ({
+    version: 3,
+    status: 'draft',
+    suggestedBy: 'ai',
+    reviewedAt: null,
+    reviewNote: null,
+    periods: ['2024-12-31'],
+    problems: [],
+    byPeriod: [],
+    rules: [],
+    ...over,
+  })
+
+  it("marks a draft reviewed on the reader's own click, with their note", async () => {
+    loadMapping
+      .mockResolvedValueOnce(stored())
+      .mockResolvedValueOnce(
+        stored({ status: 'reviewed', reviewedAt: '2026-12-13T10:00:00Z' })
+      )
+    reviewMapping.mockResolvedValue(undefined)
+    const onReviewed = vi.fn()
+    render(
+      <MappingSheet
+        graphId="kg-fund"
+        companies={[acme]}
+        onReviewed={onReviewed}
+      />
+    )
+
+    fireEvent.change(
+      await screen.findByLabelText('A note for the record (optional)'),
+      { target: { value: 'Debt lines checked against page 7.' } }
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Mark reviewed' }))
+
+    await waitFor(() =>
+      expect(reviewMapping).toHaveBeenCalledWith(
+        'kg-fund',
+        'map-acme',
+        'reviewed',
+        'Debt lines checked against page 7.'
+      )
+    )
+    expect(
+      await screen.findByText('reviewed on 2026-12-13')
+    ).toBeInTheDocument()
+    expect(onReviewed).toHaveBeenCalledTimes(1)
+    expect(loadMapping).toHaveBeenCalledTimes(2)
+    expect(
+      screen.getByRole('button', { name: 'Back to draft' })
+    ).toBeInTheDocument()
+  })
+
+  it('takes a review back', async () => {
+    loadMapping
+      .mockResolvedValueOnce(
+        stored({ status: 'reviewed', reviewedAt: '2026-12-13T10:00:00Z' })
+      )
+      .mockResolvedValueOnce(stored({ suggestedBy: null }))
+    reviewMapping.mockResolvedValue(undefined)
+    render(<MappingSheet graphId="kg-fund" companies={[acme]} />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Back to draft' })
+    )
+
+    await waitFor(() =>
+      expect(reviewMapping).toHaveBeenCalledWith(
+        'kg-fund',
+        'map-acme',
+        'draft',
+        ''
+      )
+    )
+    expect(await screen.findByText('draft, not reviewed')).toBeInTheDocument()
+  })
+
+  it('says so when a review is not recorded, and leaves the mapping a draft', async () => {
+    loadMapping.mockResolvedValue(stored())
+    reviewMapping.mockRejectedValue(new Error('boom'))
+    const onReviewed = vi.fn()
+    render(
+      <MappingSheet
+        graphId="kg-fund"
+        companies={[acme]}
+        onReviewed={onReviewed}
+      />
+    )
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Mark reviewed' })
+    )
+
+    expect(
+      await screen.findByText('The review was not recorded. Try again.')
+    ).toBeInTheDocument()
+    expect(onReviewed).not.toHaveBeenCalled()
+    expect(loadMapping).toHaveBeenCalledTimes(1)
   })
 
   it('says so when the mapping cannot be read', async () => {
