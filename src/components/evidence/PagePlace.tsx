@@ -133,6 +133,18 @@ export function PagePlace({
   }
   // Another value, or another view of the page, starts closed.
   useEffect(() => setOpening(null), [left, top, right, bottom, whole, page])
+  // Escape closes the aspects before it closes anything around them.
+  const open = opening !== null
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return
+      event.stopPropagation()
+      setOpening(null)
+    }
+    document.addEventListener('keydown', onKey, true)
+    return () => document.removeEventListener('keydown', onKey, true)
+  }, [open])
 
   const href = placeHref(place)
   const link = href && (

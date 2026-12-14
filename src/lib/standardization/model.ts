@@ -420,7 +420,9 @@ export function formatStored(
         .format(value)
         // A code with no sign of its own is set off by a no-break space.
         .replace(/\u00a0/g, ' ')
-      return per ? `${amount} per ${per.replace(/s$/, '')}` : amount
+      // `EUR/xbrli:shares` is an amount per share, whatever names the share.
+      const each = per?.split(':').pop()?.replace(/s$/, '')
+      return each ? `${amount} per ${each}` : amount
     } catch {
       // Three letters that are not a currency: stated plainly below.
     }

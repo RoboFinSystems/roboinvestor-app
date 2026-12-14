@@ -4,7 +4,9 @@ import {
   loadChecks,
   loadComparison,
   loadMapping,
+  MappingChangedError,
   MAX_COMPANIES,
+  reviewMapping,
 } from '../load'
 
 const investor = vi.hoisted(() => ({
@@ -14,6 +16,7 @@ const investor = vi.hoisted(() => ({
   getStandardization: vi.fn(),
   getAdjustedReport: vi.fn(),
   getCheckDispositions: vi.fn(),
+  reviewReportMapping: vi.fn(),
 }))
 const ledger = vi.hoisted(() => ({
   listReports: vi.fn(),
@@ -448,4 +451,46 @@ describe('loadChecks', () => {
       [null, false],
     ])
   })
+})
+
+describe('reviewMapping', () => {
+  beforeEach(() => vi.clearAllMocks())
+
+  it('records a review of the version the reader had on screen', async () => {
+    investor.getReportMapping.mockResolvedValue({ version: 3 })
+    investor.reviewReportMapping.mockResolvedValue({})
+
+    await reviewMapping('kg-fund', 'map-1', 3, 'reviewed', '  Read it.  ')
+
+    expect(investor.getReportMapping).toHaveBeenCalledWith('kg-fund', 'map-1')
+    expect(investor.reviewReportMapping).toHaveBeenCalledWith('kg-fund', {
+      mapping_id: 'map-1',
+      status: 'reviewed',
+      note: 'Read it.',
+    })
+  })
+
+  it('sends no note when none was typed', async () => {
+    investor.getReportMapping.mockResolvedValue({ version: 3 })
+    investor.reviewReportMapping.mockResolvedValue({})
+
+    await reviewMapping('kg-fund', 'map-1', 3, 'draft', '   ')
+
+    expect(investor.reviewReportMapping).toHaveBeenCalledWith('kg-fund', {
+      mapping_id: 'map-1',
+      status: 'draft',
+    })
+  })
+
+  it.each([{ version: 4 }, null])(
+    'records nothing when the mapping is no longer that version (%o)',
+    async (stored) => {
+      investor.getReportMapping.mockResolvedValue(stored)
+
+      await expect(
+        reviewMapping('kg-fund', 'map-1', 3, 'reviewed')
+      ).rejects.toBeInstanceOf(MappingChangedError)
+      expect(investor.reviewReportMapping).not.toHaveBeenCalled()
+    }
+  )
 })

@@ -1,7 +1,11 @@
 'use client'
 
 import type { Company } from '@/lib/standardization/load'
-import { loadMapping, reviewMapping } from '@/lib/standardization/load'
+import {
+  loadMapping,
+  MappingChangedError,
+  reviewMapping,
+} from '@/lib/standardization/load'
 import {
   formatMillions,
   groupRules,
@@ -10,7 +14,7 @@ import {
 } from '@/lib/standardization/model'
 import type { InvestorReportMapping } from '@robosystems/client/investor'
 import { Alert, Button, Spinner, TextInput } from '@robosystems/core/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Segmented } from './Segmented'
 
 type Rule = InvestorReportMapping['rules'][number]
@@ -143,6 +147,8 @@ export function MappingSheet({
   const [reviewError, setReviewError] = useState<string | null>(null)
   // Counts reviews recorded here, so the mapping is read again after each.
   const [reviews, setReviews] = useState(0)
+  // The mapping the sheet is showing, or about to.
+  const shown = useRef<string | null>(null)
   const company =
     companies.find((c) => c.entityId === entityId) ?? companies[0] ?? null
 
@@ -154,8 +160,10 @@ export function MappingSheet({
     let cancelled = false
     setIsLoading(true)
     setError(null)
-    // After a review the sheet stays up while its state is read again.
-    if (reviews === 0) setMapping(null)
+    // The same mapping read again (after a review) stays up while it is read;
+    // another company's never shows under this one's name.
+    if (shown.current !== mappingId) setMapping(null)
+    shown.current = mappingId
     loadMapping(graphId, { mappingId, sourceReportId, sourceMissing })
       .then((result) => {
         if (cancelled) return
@@ -177,24 +185,30 @@ export function MappingSheet({
   useEffect(() => {
     setNote('')
     setReviewError(null)
-    setReviews(0)
   }, [mappingId])
 
   const record = async (status: 'reviewed' | 'draft') => {
-    if (!mappingId) return
+    if (!mappingId || !mapping) return
     setRecording(true)
     setReviewError(null)
     try {
-      await reviewMapping(graphId, mappingId, status, note)
+      await reviewMapping(graphId, mappingId, mapping.version, status, note)
       setNote('')
       setReviews((n) => n + 1)
       onReviewed?.()
-    } catch {
-      setReviewError(
-        status === 'reviewed'
-          ? 'The review was not recorded. Try again.'
-          : 'The review was not taken back. Try again.'
-      )
+    } catch (err) {
+      if (err instanceof MappingChangedError) {
+        // Show what is stored now, so the next click is on rules that were read.
+        setReviewError(
+          'This mapping was changed after it was shown here, so nothing was recorded. It has been read again: read it, then mark it.'
+        )
+        setReviews((n) => n + 1)
+      } else
+        setReviewError(
+          status === 'reviewed'
+            ? 'The review was not recorded. Try again.'
+            : 'The review was not taken back. Try again.'
+        )
     } finally {
       setRecording(false)
     }

@@ -41,6 +41,8 @@ type View = 'comparison' | 'mappings' | 'checks'
 const REFOCUS_MS = 2_000
 /** How often the page reads again while it is on screen. */
 const WATCH_MS = 10_000
+/** How often it looks at the clock: often enough that a read is never a tick late. */
+const TICK_MS = 2_500
 
 export default function ComparisonContent() {
   const graphId = useInvestorGraph()?.graphId
@@ -147,7 +149,7 @@ export default function ComparisonContent() {
         Date.now() - lastLoad.current >= WATCH_MS
       )
         void load(true)
-    }, WATCH_MS)
+    }, TICK_MS)
     window.addEventListener('focus', onReturn)
     document.addEventListener('visibilitychange', onReturn)
     return () => {

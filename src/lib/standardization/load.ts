@@ -308,16 +308,24 @@ export function loadMapping(
   )
 }
 
+/** The mapping was changed after the reader's copy of it was read. */
+export class MappingChangedError extends Error {}
+
 /**
- * Record a person's review of a mapping, or take one back. The review is of
- * the version stored now, and it is recorded under whoever is signed in.
+ * Record a person's review of a mapping, or take one back, under whoever is
+ * signed in. The review is of a version: the mapping is read again first, and
+ * where it is no longer the version the reader had on screen nothing is
+ * recorded, since they would be vouching for rules they did not read.
  */
 export async function reviewMapping(
   graphId: string,
   mappingId: string,
+  version: number,
   status: 'reviewed' | 'draft',
   note?: string
 ): Promise<void> {
+  const stored = await clients.investor.getReportMapping(graphId, mappingId)
+  if (!stored || stored.version !== version) throw new MappingChangedError()
   await clients.investor.reviewReportMapping(graphId, {
     mapping_id: mappingId,
     status,

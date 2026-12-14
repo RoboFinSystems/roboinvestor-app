@@ -312,6 +312,7 @@ describe('formatting', () => {
     expect(formatStored(27_376_000_000, 'iso4217:USD')).toBe('$27,376,000,000')
     expect(formatStored(91_354_000_000, 'CHF')).toBe('CHF 91,354,000,000')
     expect(formatStored(3.14, 'EUR/shares')).toBe('€3.14 per share')
+    expect(formatStored(3.14, 'EUR/xbrli:shares')).toBe('€3.14 per share')
     expect(formatStored(1_250_000, 'shares')).toBe('1,250,000 shares')
     expect(formatStored(-0.125, 'pure')).toBe('(0.125)')
     expect(formatStored(42, null)).toBe('42')

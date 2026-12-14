@@ -69,6 +69,19 @@ describe('PagePlace', () => {
     expect(screen.queryByTestId('value-aspects')).not.toBeInTheDocument()
   })
 
+  it('closes on Escape', async () => {
+    const box = await drawn()
+    place(
+      { top: 0, bottom: 800, left: 0, right: 1000 },
+      { top: 100, bottom: 120, left: 200, right: 260 }
+    )
+    fireEvent.click(box)
+    expect(screen.getByTestId('value-aspects')).toBeInTheDocument()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+    expect(screen.queryByTestId('value-aspects')).not.toBeInTheDocument()
+  })
+
   it('opens above a value near the bottom of the frame, and leftward near its right edge', async () => {
     const box = await drawn()
     place(
