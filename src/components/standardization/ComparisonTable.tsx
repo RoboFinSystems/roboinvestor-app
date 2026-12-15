@@ -34,9 +34,9 @@ export function ComparisonTable({
 }: ComparisonTableProps) {
   const cellFor = (row: FrameworkRow, company: Company) => {
     const period = company.column.periods[year]
-    // Adjustments are recorded on the newest period; earlier ones are as reported.
-    const moved =
-      adjusted && year === 0 ? company.column.adjusted[row.qname] : undefined
+    const moved = adjusted
+      ? company.column.adjusted[period ?? '']?.[row.qname]
+      : undefined
     const id = moved ?? company.column.byPeriod[period ?? '']?.[row.qname]
     return { id, moved: !!moved, node: id ? facts[id] : undefined }
   }

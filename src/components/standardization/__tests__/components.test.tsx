@@ -67,6 +67,12 @@ const facts: Record<string, FactNode> = {
     weights: [1],
   }),
   'f-rev-23': node({ id: 'f-rev-23', value: 90e6, periodEnd: '2023-12-31' }),
+  'x-rev-23': node({
+    id: 'x-rev-23',
+    value: 95e6,
+    periodEnd: '2023-12-31',
+    layer: 'adjusted',
+  }),
   'f-cost': node({
     id: 'f-cost',
     qname: 'fw:Cost',
@@ -173,8 +179,11 @@ const acme: Company = {
       },
       '2023-12-31': { 'fw:Revenue': 'f-rev-23' },
     },
-    adjusted: { 'fw:Cost': 'x-cost' },
-    adjustmentCount: 1,
+    adjusted: {
+      '2024-12-31': { 'fw:Cost': 'x-cost' },
+      '2023-12-31': { 'fw:Revenue': 'x-rev-23' },
+    },
+    adjustmentCount: 2,
     currency: 'USD',
   },
 } as Company
@@ -232,13 +241,37 @@ describe('ComparisonTable', () => {
   })
 
   it('shows an earlier year as reported, and n/a where the report is silent', () => {
-    table({ year: 1, adjusted: true })
+    table({ year: 1 })
     expect(
       within(screen.getByRole('row', { name: /^Revenue/ })).getByRole('button')
-    ).toHaveTextContent('90')
+    ).toHaveTextContent(/^90$/)
     const cost = screen.getByRole('row', { name: /^Cost of revenue/ })
     expect(within(cost).queryByRole('button')).not.toBeInTheDocument()
     expect(within(cost).getByText('n/a')).toBeInTheDocument()
+  })
+})
+
+describe('ComparisonTable on an earlier year', () => {
+  it("shows that year's own adjustment, not the latest year's", () => {
+    render(
+      <ComparisonTable
+        rows={rows}
+        companies={[acme]}
+        facts={facts}
+        year={1}
+        adjusted
+        pickedId={null}
+        onPick={vi.fn()}
+      />
+    )
+    expect(
+      within(screen.getByRole('row', { name: /^Revenue/ })).getByRole('button')
+    ).toHaveTextContent('95*')
+    expect(
+      within(screen.getByRole('row', { name: /^Cost of revenue/ })).queryByRole(
+        'button'
+      )
+    ).not.toBeInTheDocument()
   })
 })
 

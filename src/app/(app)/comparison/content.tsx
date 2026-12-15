@@ -20,7 +20,11 @@ import { Segmented } from '@/components/standardization/Segmented'
 import { Trail } from '@/components/standardization/Trail'
 import { useInvestorGraph } from '@/hooks/useInvestorGraph'
 import type { Company, Comparison } from '@/lib/standardization/load'
-import { loadComparison, loadReceivedFacts } from '@/lib/standardization/load'
+import {
+  loadComparison,
+  loadReceivedFacts,
+  YEARS_SHOWN,
+} from '@/lib/standardization/load'
 import type { FactNode } from '@/lib/standardization/model'
 import { missingSources } from '@/lib/standardization/model'
 import {
@@ -228,6 +232,9 @@ export default function ComparisonContent() {
   const unread = data?.unread ?? []
   // A pick or a reload can leave fewer years than the one that was showing.
   const shownYear = Math.min(year, Math.max(0, years - 1))
+  const yearAdjusted = companies.some(
+    (c) => c.column.adjusted[c.column.periods[shownYear] ?? '']
+  )
 
   return (
     <PageLayout variant="full-width">
@@ -329,7 +336,7 @@ export default function ComparisonContent() {
                   setPicked(null)
                 }}
                 options={['Latest year', 'Year before', 'Two before']
-                  .slice(0, years)
+                  .slice(0, Math.min(years, YEARS_SHOWN))
                   .map((label, i) => ({ value: String(i), label }))}
               />
             )}
@@ -374,8 +381,8 @@ export default function ComparisonContent() {
                   <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
                     Adjusted values are marked *. An adjustment is a record of
                     its own: nothing reported or standardized is changed.
-                    {shownYear > 0 &&
-                      ' The adjustments recorded are on the latest year; earlier years show as reported.'}
+                    {!yearAdjusted &&
+                      ' None is recorded on this year, so it shows as reported.'}
                   </p>
                 )}
               </Card>

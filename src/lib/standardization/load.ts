@@ -54,6 +54,9 @@ export interface Company {
 /** The most companies shown side by side; past this a table stops reading. */
 export const MAX_COMPANIES = 8
 
+/** The most years of a report the page offers, newest first. */
+export const YEARS_SHOWN = 3
+
 export interface Comparison {
   frameworks: InvestorFramework[]
   framework: InvestorFramework | null
@@ -221,13 +224,22 @@ export async function loadComparison(
           clients.investor.getStandardization(graphId, report.reportId),
           clients.ledger.getReportPackage(graphId, report.reportId),
           blocks(graphId, metricIds, report.entityId),
-          // A company with no adjustments has no adjusted view to read.
-          clients.investor
-            .getAdjustedReport(graphId, report.reportId)
-            .catch(() => null),
         ]).catch(() => null)
-        const [record, pkg, own, adjusted] = read ?? [null, null, [], null]
-        return { name, held, report, record, pkg, own, adjusted }
+        const [record, pkg, own] = read ?? [null, null, []]
+        // Adjustments are kept by period, so each year shown is asked for.
+        const indexed = pkg ? indexStandardized(pkg, own) : null
+        const views = await Promise.all(
+          (indexed?.column.periods ?? [])
+            .slice(0, YEARS_SHOWN)
+            .map(async (periodEnd) => ({
+              periodEnd,
+              // A period with no adjustments has no adjusted view to read.
+              view: await clients.investor
+                .getAdjustedReport(graphId, report.reportId, { periodEnd })
+                .catch(() => null),
+            }))
+        )
+        return { name, held, report, record, indexed, own, views }
       })
     ),
   ])
@@ -236,14 +248,14 @@ export async function loadComparison(
   const itemTypes: Record<string, string | null> = {}
   const companies: Company[] = []
   const unread: string[] = []
-  for (const { name, held, report, record, pkg, own, adjusted } of loaded) {
+  for (const { name, held, report, record, indexed, own, views } of loaded) {
     // Not read, or deleted between the two reads: named, not dropped unseen.
-    if (!pkg || !record) {
+    if (!indexed || !record) {
       unread.push(name)
       continue
     }
-    const indexed = indexStandardized(pkg, own)
-    if (adjusted) applyAdjusted(indexed.column, indexed.facts, adjusted)
+    for (const { periodEnd, view } of views)
+      if (view) applyAdjusted(indexed.column, indexed.facts, view, periodEnd)
     Object.assign(facts, indexed.facts)
     own.forEach((block) => Object.assign(itemTypes, itemTypesOf(block)))
     const sourceReportId = record.sourceReportId ?? report.sourceReportId ?? ''
