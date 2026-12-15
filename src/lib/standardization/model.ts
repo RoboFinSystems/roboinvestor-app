@@ -131,9 +131,9 @@ export interface CompanyColumn {
   periods: string[]
   /** Fact id by framework line, for each period end. */
   byPeriod: Record<string, Record<string, string>>
-  /** Adjusted fact id by framework line, newest period only. */
-  adjusted: Record<string, string>
-  /** Adjustments standing: neither replaced nor withdrawn. */
+  /** Adjusted fact id by framework line, for each period end with one. */
+  adjusted: Record<string, Record<string, string>>
+  /** Adjustments standing in any period: neither replaced nor withdrawn. */
   adjustmentCount: number
   currency: string | null
 }
@@ -277,26 +277,28 @@ export function indexStandardized(
 }
 
 /**
- * Lay the adjusted view over a company's newest period: the adjustments as
+ * Lay the adjusted view over one of a company's periods: the adjustments as
  * records of their own, each adjusted line made of the reported line and its
  * adjustments, and the measures computed over them. Nothing reported changes.
  */
 export function applyAdjusted(
   column: CompanyColumn,
   facts: Record<string, FactNode>,
-  view: AdjustedLike
+  view: AdjustedLike,
+  periodEnd: string
 ): void {
-  const latest = column.byPeriod[column.periods[0] ?? ''] ?? {}
+  const reported = column.byPeriod[periodEnd] ?? {}
+  const moves: Record<string, string> = {}
   const held = new Map(view.adjustments.map((e) => [e.id, e]))
   for (const entry of view.adjustments) {
-    const base = facts[latest[entry.element] ?? '']
+    const base = facts[reported[entry.element] ?? '']
     facts[entry.id] = {
       id: entry.id,
       qname: entry.element,
       name: `Adjustment: ${(entry.category ?? 'uncategorized').replace(/_/g, ' ')}`,
       value: entry.amount,
       unit: base?.unit ?? null,
-      periodEnd: column.periods[0] ?? null,
+      periodEnd,
       layer: 'adjustment',
       itemType: null,
       isTotal: false,
@@ -328,7 +330,7 @@ export function applyAdjusted(
       from: [base.id, ...line.adjustmentIds],
       weights: [1, ...line.weights],
     }
-    column.adjusted[line.element] = line.factId
+    moves[line.element] = line.factId
   }
   for (const metric of view.metrics) {
     const base = facts[metric.reportedFactId ?? '']
@@ -344,9 +346,10 @@ export function applyAdjusted(
       from: moved ? metric.sourceFactIds : base.from,
       weights: null,
     }
-    if (moved && metric.element) column.adjusted[metric.element] = metric.factId
+    if (moved && metric.element) moves[metric.element] = metric.factId
   }
-  column.adjustmentCount = view.adjustments.filter(
+  if (Object.keys(moves).length) column.adjusted[periodEnd] = moves
+  column.adjustmentCount += view.adjustments.filter(
     (e) => !e.supersededBy && !e.withdrawnAt
   ).length
 }

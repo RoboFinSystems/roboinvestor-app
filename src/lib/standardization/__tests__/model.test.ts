@@ -213,11 +213,10 @@ describe('applyAdjusted', () => {
 
   it('lays the adjusted values beside the reported ones', () => {
     const { column, facts } = indexStandardized(standardized, [metrics])
-    applyAdjusted(column, facts, view)
+    applyAdjusted(column, facts, view, '2024-12-31')
 
     expect(column.adjusted).toEqual({
-      'fw:Cost': 'x-cost',
-      'fw:GrossMargin': 'x-gm',
+      '2024-12-31': { 'fw:Cost': 'x-cost', 'fw:GrossMargin': 'x-gm' },
     })
     // Only the entry that stands is counted; the replaced one is kept.
     expect(column.adjustmentCount).toBe(1)
@@ -243,22 +242,58 @@ describe('applyAdjusted', () => {
     expect(facts['m-gm-24'].value).toBe(0.4)
   })
 
+  it('keeps each year its own adjustments', () => {
+    const { column, facts } = indexStandardized(standardized, [metrics])
+    applyAdjusted(column, facts, view, '2024-12-31')
+    applyAdjusted(
+      column,
+      facts,
+      {
+        adjustments: [{ id: 'a-23', element: 'fw:Revenue', amount: 5e6 }],
+        lines: [
+          {
+            element: 'fw:Revenue',
+            adjusted: 95e6,
+            factId: 'x-rev-23',
+            reportedFactId: 'f-rev-23',
+            adjustmentIds: ['a-23'],
+            weights: [1],
+          },
+        ],
+        metrics: [],
+      },
+      '2023-12-31'
+    )
+    expect(column.adjusted['2023-12-31']).toEqual({ 'fw:Revenue': 'x-rev-23' })
+    expect(column.adjusted['2024-12-31']).not.toHaveProperty('fw:Revenue')
+    expect(column.adjustmentCount).toBe(2)
+    expect(facts['a-23']).toMatchObject({
+      periodEnd: '2023-12-31',
+      unit: 'USD',
+    })
+  })
+
   it('keeps a measure the adjustments did not move out of the adjusted view', () => {
     const { column, facts } = indexStandardized(standardized, [metrics])
-    applyAdjusted(column, facts, {
-      adjustments: [],
-      lines: [],
-      metrics: [
-        {
-          element: 'fw:GrossMargin',
-          reported: 0.4,
-          adjusted: 0.4,
-          factId: 'x-gm',
-          reportedFactId: 'm-gm-24',
-          sourceFactIds: [],
-        },
-      ],
-    })
+    applyAdjusted(
+      column,
+      facts,
+      {
+        adjustments: [],
+        lines: [],
+        metrics: [
+          {
+            element: 'fw:GrossMargin',
+            reported: 0.4,
+            adjusted: 0.4,
+            factId: 'x-gm',
+            reportedFactId: 'm-gm-24',
+            sourceFactIds: [],
+          },
+        ],
+      },
+      '2024-12-31'
+    )
     expect(column.adjusted).toEqual({})
     expect(facts['x-gm'].moved).toBe(false)
   })

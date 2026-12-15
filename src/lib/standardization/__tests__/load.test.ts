@@ -226,6 +226,11 @@ describe('loadComparison', () => {
       { reportId: 'rpt-std-24', periodEnd: '2024-12-31' },
       { reportId: 'rpt-std-23', periodEnd: '2023-12-31' },
     ])
+    expect(investor.getAdjustedReport).toHaveBeenCalledWith(
+      'kg-fund',
+      'rpt-std-24',
+      { periodEnd: '2024-12-31' }
+    )
     expect(acme.sourceMissing).toBe(false)
     expect(acme.checks).toEqual([1, 2])
     expect(acme.mappingReviewed).toBe(false)
