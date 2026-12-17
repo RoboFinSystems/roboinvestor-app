@@ -39,15 +39,13 @@ export default function HeroSection() {
             </h1>
 
             <p className="mx-auto mt-6 max-w-3xl text-base leading-relaxed text-gray-300 sm:text-lg md:mt-8 md:text-2xl xl:mx-0 xl:mt-6 xl:text-xl">
-              Your portfolio on one knowledge graph: every private position and
-              your companies&apos; reports, set against the public companies you
-              compare them with, every figure traced to where it came from.{' '}
+              Put the statements you receive into your own taxonomy framework,
+              every value traced to where it came from. Filings load directly,
+              and your AI reads in the PDFs and workbooks companies send you.{' '}
               <span className="text-white">
-                Companies share reports straight from their own ledgers, or send
-                a PDF or a workbook that your AI reads in. Either way, you ask
-                about all of it from Claude, ChatGPT or any MCP client. Put each
-                company&apos;s statements into your own framework, every value
-                traced to its page.
+                Keep your positions beside the reports, compare each company
+                with public ones, and ask about all of it from Claude, ChatGPT
+                or any MCP client.
               </span>
             </p>
 

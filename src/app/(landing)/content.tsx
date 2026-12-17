@@ -6,6 +6,7 @@ import Footer from '@/components/landing/Footer'
 import Header from '@/components/landing/Header'
 import HeroSection from '@/components/landing/HeroSection'
 import InvestorSchemaSection from '@/components/landing/InvestorSchemaSection'
+import OwnershipSection from '@/components/landing/OwnershipSection'
 import ResearchSection from '@/components/landing/ResearchSection'
 import Spotlights from '@/components/landing/Spotlights'
 import {
@@ -38,6 +39,7 @@ export default function LandingPageContent() {
           spotlights={researchSpotlights}
         />
         <InvestorSchemaSection />
+        <OwnershipSection />
         <ResearchSection />
         <FinalCTA />
       </main>
