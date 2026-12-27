@@ -64,6 +64,8 @@ export async function GET() {
     '',
     "RoboInvestor is the portfolio and equity-research product on RoboSystems, the open-source knowledge graph for finance (https://robosystems.ai). It does today: equity research on public companies, your fund's positions, and your portfolio companies' reports: shared from RoboLedger, or read by your AI assistant from the PDF or spreadsheet a company sends, with every total checked before it is saved; and each company's report put into a framework of your own, adjusted with a reason and traced to the page it came from. It serves firms that analyze companies from the outside: funds, lenders and research teams. RoboInvestor is open source under Apache 2.0, by RFS LLC.",
     '',
+    'RoboInvestor runs on the RoboSystems managed platform, which has a SOC 2 Type II report on the Security criteria, issued by Sensiba LLP, an independent auditor, for the period August 15 to November 14, 2026. The report covers the service RFS LLC operates, not a self-hosted deployment, and is available under NDA through the Trust Center: https://trust.robosystems.ai',
+    '',
     '## Product',
     ...PRODUCT_PAGES.map((page) =>
       link(page.navLabel, productPageUrl(page), page.description)

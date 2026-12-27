@@ -72,6 +72,8 @@ describe('GET /llms.txt', () => {
       '- [Peloton: the turnaround](https://roboinvestor.ai/research/pton): Subscribers and churn.'
     )
     expect(body).toContain('https://robosystems.ai/about')
+    expect(body).toContain('SOC 2 Type II report on the Security criteria')
+    expect(body).toContain('https://trust.robosystems.ai')
   })
 
   it('falls back to a page without docs when a build cannot read the catalog', async () => {
