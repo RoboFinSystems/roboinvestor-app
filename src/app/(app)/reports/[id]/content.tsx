@@ -26,7 +26,7 @@ import {
   reportFocus,
 } from '@/lib/reports/chat'
 import { findStandardized } from '@/lib/standardization/load'
-import type { ReportListItem } from '@robosystems/client/clients'
+import type { Report } from '@robosystems/client/clients'
 import {
   clients,
   getValidToken,
@@ -75,7 +75,7 @@ export default function ReceivedReportContent({
   const graphId = useInvestorGraph()?.graphId
   const graphsLoading = useGraphContext().state.isLoading
 
-  const [meta, setMeta] = useState<ReportListItem | null>(null)
+  const [meta, setMeta] = useState<Report | null>(null)
   const [report, setReport] = useState<NormalizedReport | null>(null)
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(
     null
@@ -165,10 +165,11 @@ export default function ReceivedReportContent({
     setError(null)
     try {
       // Metadata first: it drives the header, and it is also how a report that
-      // was revoked between the list and this page surfaces as a clean miss.
-      const list = await clients.ledger.listReports(graphId)
+      // was revoked after the link to this page was made surfaces as a clean
+      // miss (the read answers null). This report alone, by its id: the list
+      // carries every report the graph holds, and a fund's graph holds many.
+      const found = await clients.ledger.getReport(graphId, reportId)
       if (stale()) return
-      const found = (list ?? []).find((r) => r.id === reportId) ?? null
       setMeta(found)
       if (!found) {
         setError('This report is no longer available.')
