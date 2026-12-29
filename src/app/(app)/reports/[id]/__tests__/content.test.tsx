@@ -12,7 +12,7 @@ const graphState = vi.hoisted(() => ({
   isLoading: false,
 }))
 
-const listReports = vi.hoisted(() => vi.fn())
+const getReport = vi.hoisted(() => vi.fn())
 const getReportDownloadUrl = vi.hoisted(() => vi.fn())
 const getValidToken = vi.hoisted(() => vi.fn())
 const listReportMappings = vi.hoisted(() => vi.fn())
@@ -23,7 +23,7 @@ vi.mock('@robosystems/core', async () => {
     ...actual,
     useGraphContext: () => ({ state: graphState }),
     clients: {
-      ledger: { listReports, getReportDownloadUrl },
+      ledger: { getReport, getReportDownloadUrl },
       investor: { listReportMappings },
     },
     getValidToken,
@@ -68,7 +68,7 @@ describe('ReceivedReportContent', () => {
     graphState.graphs = [secRepository, fundGraph]
     graphState.currentGraphId = 'sec'
     graphState.isLoading = false
-    listReports.mockResolvedValue([sharedReport])
+    getReport.mockResolvedValue(sharedReport)
     // No bundle keeps the page from reaching the holon fetch; the graph it
     // asked is what these tests are about.
     getReportDownloadUrl.mockResolvedValue(null)
@@ -83,8 +83,8 @@ describe('ReceivedReportContent', () => {
         format: 'HOLON_JSONLD',
       })
     )
-    expect(listReports).toHaveBeenCalledWith('kg-fund')
-    expect(listReports).not.toHaveBeenCalledWith('sec')
+    expect(getReport).toHaveBeenCalledWith('kg-fund', 'rpt-1')
+    expect(getReport).not.toHaveBeenCalledWith('sec', expect.anything())
     expect(
       screen.queryByText('This report is no longer available.')
     ).not.toBeInTheDocument()
@@ -98,8 +98,10 @@ describe('ReceivedReportContent', () => {
 
     render(<ReceivedReportContent reportId="rpt-1" />)
 
-    await waitFor(() => expect(listReports).toHaveBeenCalledWith('kg-fund-2'))
-    expect(listReports).not.toHaveBeenCalledWith('kg-fund')
+    await waitFor(() =>
+      expect(getReport).toHaveBeenCalledWith('kg-fund-2', 'rpt-1')
+    )
+    expect(getReport).not.toHaveBeenCalledWith('kg-fund', expect.anything())
   })
 
   it('says the report is unavailable when there is no RoboInvestor graph', async () => {
@@ -110,7 +112,19 @@ describe('ReceivedReportContent', () => {
     expect(
       await screen.findByText('This report is no longer available.')
     ).toBeInTheDocument()
-    expect(listReports).not.toHaveBeenCalled()
+    expect(getReport).not.toHaveBeenCalled()
+  })
+
+  it('says the report is unavailable when the graph no longer holds it', async () => {
+    graphState.currentGraphId = 'kg-fund'
+    getReport.mockResolvedValue(null)
+
+    render(<ReceivedReportContent reportId="rpt-1" />)
+
+    expect(
+      await screen.findByText('This report is no longer available.')
+    ).toBeInTheDocument()
+    expect(getReportDownloadUrl).not.toHaveBeenCalled()
   })
 
   it('waits for the graphs to load before deciding', () => {
@@ -122,7 +136,7 @@ describe('ReceivedReportContent', () => {
     expect(
       screen.queryByText('This report is no longer available.')
     ).not.toBeInTheDocument()
-    expect(listReports).not.toHaveBeenCalled()
+    expect(getReport).not.toHaveBeenCalled()
   })
 
   it('sends the session token to the holon proxy', async () => {
@@ -154,14 +168,12 @@ describe('ReceivedReportContent', () => {
 
   it('sends a report made by standardization to the comparison', async () => {
     graphState.currentGraphId = 'kg-fund'
-    listReports.mockResolvedValue([
-      {
-        ...sharedReport,
-        sourceGraphId: null,
-        origin: 'uploaded',
-        name: 'Acme Widgets: Standardized',
-      },
-    ])
+    getReport.mockResolvedValue({
+      ...sharedReport,
+      sourceGraphId: null,
+      origin: 'uploaded',
+      name: 'Acme Widgets: Standardized',
+    })
     listReportMappings.mockResolvedValue({
       mappings: [
         {
@@ -189,9 +201,11 @@ describe('ReceivedReportContent', () => {
 
   it('still opens a report loaded from a file that was not standardized', async () => {
     graphState.currentGraphId = 'kg-fund'
-    listReports.mockResolvedValue([
-      { ...sharedReport, sourceGraphId: null, origin: 'uploaded' },
-    ])
+    getReport.mockResolvedValue({
+      ...sharedReport,
+      sourceGraphId: null,
+      origin: 'uploaded',
+    })
     listReportMappings.mockResolvedValue({ mappings: [] })
 
     render(<ReceivedReportContent reportId="rpt-1" />)

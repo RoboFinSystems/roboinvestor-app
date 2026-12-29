@@ -10,7 +10,7 @@ const graphState = vi.hoisted(() => ({
   currentGraphId: null as string | null,
   isLoading: false,
 }))
-const listReports = vi.hoisted(() => vi.fn())
+const getReport = vi.hoisted(() => vi.fn())
 const getReportDownloadUrl = vi.hoisted(() => vi.fn())
 
 vi.mock('@robosystems/core', async () => {
@@ -18,7 +18,7 @@ vi.mock('@robosystems/core', async () => {
   return {
     ...actual,
     useGraphContext: () => ({ state: graphState }),
-    clients: { ledger: { listReports, getReportDownloadUrl } },
+    clients: { ledger: { getReport, getReportDownloadUrl } },
     getValidToken: vi.fn(async () => 'tok'),
     ReportChat: ({
       graphId,
@@ -87,8 +87,8 @@ describe('report viewer across a graph switch', () => {
   })
 
   it('drops graph A’s report when graph B does not hold it', async () => {
-    listReports.mockImplementation(async (g: string) =>
-      g === 'kg-a' ? [report('Q2 A')] : []
+    getReport.mockImplementation(async (g: string) =>
+      g === 'kg-a' ? report('Q2 A') : null
     )
     const { rerender } = render(<ReceivedReportContent reportId="rpt-1" />)
     expect(await screen.findByTestId('report-view')).toHaveTextContent(
@@ -106,15 +106,15 @@ describe('report viewer across a graph switch', () => {
 
   it('lets the current graph win over a slower load from the previous one', async () => {
     let releaseA: () => void = () => {}
-    listReports.mockImplementation((g: string) =>
+    getReport.mockImplementation((g: string) =>
       g === 'kg-a'
         ? new Promise((resolve) => {
-            releaseA = () => resolve([report('Q2 A')])
+            releaseA = () => resolve(report('Q2 A'))
           })
-        : Promise.resolve([report('Q2 B')])
+        : Promise.resolve(report('Q2 B'))
     )
     const { rerender } = render(<ReceivedReportContent reportId="rpt-1" />)
-    await waitFor(() => expect(listReports).toHaveBeenCalledWith('kg-a'))
+    await waitFor(() => expect(getReport).toHaveBeenCalledWith('kg-a', 'rpt-1'))
 
     graphState.currentGraphId = 'kg-b'
     rerender(<ReceivedReportContent reportId="rpt-1" />)
