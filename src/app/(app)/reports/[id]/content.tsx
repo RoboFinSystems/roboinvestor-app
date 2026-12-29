@@ -165,9 +165,9 @@ export default function ReceivedReportContent({
     setError(null)
     try {
       // Metadata first: it drives the header, and it is also how a report that
-      // was revoked between the list and this page surfaces as a clean miss.
-      // This report alone, by its id: the list carries every report the graph
-      // holds, and a fund's graph holds many.
+      // was revoked after the link to this page was made surfaces as a clean
+      // miss (the read answers null). This report alone, by its id: the list
+      // carries every report the graph holds, and a fund's graph holds many.
       const found = await clients.ledger.getReport(graphId, reportId)
       if (stale()) return
       setMeta(found)
