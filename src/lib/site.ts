@@ -5,7 +5,8 @@
 
 export const SITE_NAME = 'RoboInvestor'
 
-export const SITE_TITLE = 'RoboInvestor | Know your portfolio from their books'
+export const SITE_TITLE =
+  'RoboInvestor | Know your portfolio from their reports'
 
 export const SITE_DESCRIPTION =
   'RoboInvestor: borrower and portfolio-company reports read into your own framework, every value traced to its page, beside your positions and SEC research.'

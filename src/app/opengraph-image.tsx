@@ -8,7 +8,7 @@ export const alt = SITE_TITLE
 export default function Image() {
   return renderOgImage({
     eyebrow: 'RoboInvestor',
-    title: 'Know your portfolio from their books',
+    title: 'Know your portfolio from their reports',
     subtitle:
       'Equity research, your positions, and the reports your companies send.',
   })

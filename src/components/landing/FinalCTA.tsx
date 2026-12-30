@@ -9,7 +9,7 @@ export default function FinalCTA() {
       <GridFloor />
       <div className="relative mx-auto max-w-4xl px-4 text-center sm:px-6 lg:px-8">
         <h2 className="font-heading mb-6 text-4xl font-bold text-white md:text-5xl">
-          Your portfolio, from their books
+          Your portfolio, from their reports
         </h2>
         <p className="mb-12 text-xl text-gray-300">
           Create an account to read the research and track your fund&apos;s
