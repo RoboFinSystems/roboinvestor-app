@@ -47,6 +47,8 @@ const REFOCUS_MS = 2_000
 const WATCH_MS = 10_000
 /** How often it looks at the clock: often enough that a read is never a tick late. */
 const TICK_MS = 2_500
+/** How long a read may take before a refresh stops waiting for it. */
+const STALLED_MS = 60_000
 
 export default function ComparisonContent() {
   const graphId = useInvestorGraph()?.graphId
@@ -93,16 +95,24 @@ export default function ComparisonContent() {
 
   const loadSeq = useRef(0)
   const lastLoad = useRef(0)
+  const reading = useRef(false)
+  // Whether the framework and companies now asked for have been shown.
+  const settled = useRef(false)
 
   const load = useCallback(
     async (quiet: boolean) => {
       const seq = ++loadSeq.current
       if (!graphId) {
+        reading.current = false
         setData(null)
         setIsLoading(graphsLoading)
         return
       }
-      if (!quiet) setIsLoading(true)
+      if (!quiet) {
+        settled.current = false
+        setIsLoading(true)
+      }
+      reading.current = true
       lastLoad.current = Date.now()
       try {
         const result = await loadComparison(
@@ -112,19 +122,25 @@ export default function ComparisonContent() {
           reportsParam ? reportsParam.split(',') : null
         )
         if (seq !== loadSeq.current) return
+        settled.current = true
         setData(result)
         setError(null)
         setAsOf(new Date())
       } catch (err) {
         if (seq !== loadSeq.current) return
         console.error('Error loading the comparison:', err)
-        // A quiet read that fails leaves what is on screen in place.
-        if (!quiet) {
+        // A quiet read that fails leaves what is on screen in place. With
+        // nothing on screen yet there is nothing to leave, so it says so.
+        if (!settled.current) {
           setData(null)
           setError('Could not load the comparison. Please try again.')
         }
       } finally {
-        if (seq === loadSeq.current) setIsLoading(false)
+        if (seq === loadSeq.current) {
+          reading.current = false
+          lastLoad.current = Date.now()
+          setIsLoading(false)
+        }
       }
     },
     [graphId, graphsLoading, frameworkId, companiesParam, reportsParam]
@@ -139,21 +155,19 @@ export default function ComparisonContent() {
 
   useEffect(() => {
     // Coming back to the window or the tab reads at once; a page left on
-    // screen beside a chat reads on a timer. A hidden tab reads nothing.
-    const onReturn = () => {
+    // screen beside a chat reads on a timer. A hidden tab reads nothing, and
+    // a read under way is left to finish: starting over at every tick would
+    // mean one slower than the timer never shows.
+    const readAgain = (after: number) => {
+      const wait = reading.current ? STALLED_MS : after
       if (
         document.visibilityState === 'visible' &&
-        Date.now() - lastLoad.current >= REFOCUS_MS
+        Date.now() - lastLoad.current >= wait
       )
         void load(true)
     }
-    const watch = window.setInterval(() => {
-      if (
-        document.visibilityState === 'visible' &&
-        Date.now() - lastLoad.current >= WATCH_MS
-      )
-        void load(true)
-    }, TICK_MS)
+    const onReturn = () => readAgain(REFOCUS_MS)
+    const watch = window.setInterval(() => readAgain(WATCH_MS), TICK_MS)
     window.addEventListener('focus', onReturn)
     document.addEventListener('visibilitychange', onReturn)
     return () => {
@@ -230,10 +244,14 @@ export default function ComparisonContent() {
   const years = Math.max(0, ...companies.map((c) => c.column.periods.length))
   const anyAdjusted = companies.some((c) => c.column.adjustmentCount > 0)
   const unread = data?.unread ?? []
+  const adjustmentsUnread = companies.filter((c) => c.adjustmentsUnread.length)
   // A pick or a reload can leave fewer years than the one that was showing.
   const shownYear = Math.min(year, Math.max(0, years - 1))
   const yearAdjusted = companies.some(
     (c) => c.column.adjusted[c.column.periods[shownYear] ?? '']
+  )
+  const yearUnread = companies.some((c) =>
+    c.adjustmentsUnread.includes(c.column.periods[shownYear] ?? '')
   )
 
   return (
@@ -257,6 +275,19 @@ export default function ComparisonContent() {
       {unread.length > 0 && (
         <Alert color="warning" icon={HiExclamationCircle}>
           Could not read {unread.join(', ')}. Refresh to try again.
+        </Alert>
+      )}
+
+      {adjustmentsUnread.length > 0 && (
+        <Alert color="warning" icon={HiExclamationCircle}>
+          Could not read the adjustments for{' '}
+          {adjustmentsUnread
+            .map(
+              (c) =>
+                `${c.name} (${c.adjustmentsUnread.map((p) => p.slice(0, 10)).join(', ')})`
+            )
+            .join(', ')}
+          . Reported values are shown there until they can be read.
         </Alert>
       )}
 
@@ -340,7 +371,7 @@ export default function ComparisonContent() {
                   .map((label, i) => ({ value: String(i), label }))}
               />
             )}
-            {view === 'comparison' && anyAdjusted && (
+            {view === 'comparison' && (anyAdjusted || adjusted) && (
               <Segmented
                 label="Values"
                 value={adjusted ? 'adjusted' : 'reported'}
@@ -382,6 +413,7 @@ export default function ComparisonContent() {
                     Adjusted values are marked *. An adjustment is a record of
                     its own: nothing reported or standardized is changed.
                     {!yearAdjusted &&
+                      !yearUnread &&
                       ' None is recorded on this year, so it shows as reported.'}
                   </p>
                 )}

@@ -160,6 +160,7 @@ const acme: Company = {
   sourceReportId: 'rpt-src',
   sourceReportName: 'Acme annual report 2024',
   sourceMissing: false,
+  adjustmentsUnread: [],
   mappingId: 'map-acme',
   mappingVersion: 3,
   mappingReviewed: false,
@@ -740,6 +741,30 @@ describe('ChecksList', () => {
     holds: true,
     disposition: null,
     ...over,
+  })
+
+  it.each([
+    [0.017, '1.7 pts'],
+    [-0.5, '-50.0 pts'],
+    [1.727, '1.73'],
+    [5000, '5,000'],
+    [-88000, '-88,000'],
+    [250000, '250,000'],
+    [14e6, '14m'],
+  ])('states a difference of %s as %s', async (value, reads) => {
+    loadChecks.mockResolvedValue([
+      {
+        company: acme,
+        result: { checks: [check({ differences: { '2024-12-31': value } })] },
+        failed: false,
+      },
+    ])
+    render(<ChecksList graphId="kg-fund" companies={[acme]} />)
+    expect(
+      await screen.findByText((text) =>
+        text.endsWith(` · off by 2024: ${reads}`)
+      )
+    ).toBeInTheDocument()
   })
 
   it('states each failing total and where its disposition stands', async () => {
