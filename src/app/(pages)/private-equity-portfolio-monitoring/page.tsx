@@ -31,7 +31,7 @@ const steps = [
   },
   {
     title: 'Reads the statements out of the file',
-    body: 'Value by value. Each number keeps the cell or the page it came from. A spreadsheet reads more reliably than a PDF, because every value has a cell.',
+    body: 'Value by value. Each number keeps the cell or the page it came from. A spreadsheet reads more reliably than a PDF, because every value has a cell. For a PDF, the app shows the page beside the statement, with a box around the value where its place was recorded.',
   },
   {
     title: 'Names each line',
@@ -52,6 +52,7 @@ const steps = [
 ]
 
 const doesNot = [
+  'Scanned PDFs. A PDF needs embedded text.',
   'Fund accounting, NAV, capital accounts or LP reporting. The fund’s own ledger isn’t connected: positions linked to it are what we are building next.',
   'Budget and forecast columns. Actual results load; plans and variances don’t, yet.',
   'Valuations. A position’s current value is the mark you record; RoboInvestor does not price positions.',
@@ -93,8 +94,14 @@ export default function PrivateEquityPortfolioMonitoringPage() {
             </p>
             <div className="mt-8 flex flex-col gap-4 sm:flex-row">
               <Link href="/register" className={PRIMARY_BUTTON_CLASS}>
-                Get started
+                Create an account
               </Link>
+              <a
+                href="https://robosystems.ai/book"
+                className={OUTLINE_BUTTON_CLASS}
+              >
+                Book 20 minutes
+              </a>
               <TalkToUsButton className={OUTLINE_BUTTON_CLASS} />
               <Link href={page.docsPath} className={OUTLINE_BUTTON_CLASS}>
                 Read the guide
@@ -148,10 +155,14 @@ export default function PrivateEquityPortfolioMonitoringPage() {
               holding.
             </p>
             <p>
-              Because every line carries the same reporting concept, your
-              assistant reads one company&apos;s quarters against each other,
-              and one company against another, from Claude, ChatGPT or any MCP
-              client. Reading and updating the graph through your own assistant
+              Your assistant reads one company&apos;s quarters against each
+              other, from Claude, ChatGPT or any MCP client. To compare
+              companies, it puts each report into{' '}
+              <Link href="/docs/your-own-framework" className={LINK_CLASS}>
+                your own framework
+              </Link>
+              : your lines, totals and ratios, through a mapping a person
+              reviews. Reading and updating the graph through your own assistant
               uses no credits.
             </p>
             <p>
@@ -183,6 +194,18 @@ export default function PrivateEquityPortfolioMonitoringPage() {
               <Link href="/research" className={LINK_CLASS}>
                 Equity research from the filings →
               </Link>
+            </p>
+          </Section>
+
+          <Section title="Start with a paid evaluation">
+            <p>
+              A representative set of the reports you receive goes through one
+              of your own taxonomy frameworks. Your analysts review the result
+              against today&apos;s process. We measure what was captured, what
+              needed correcting, how long review took and what it would cost to
+              run. You keep the implementation. The work is done by Harbinger
+              FinLab&apos;s forward-deployed engineer, at a fixed fee quoted on
+              a call.
             </p>
           </Section>
 

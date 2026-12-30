@@ -10,6 +10,6 @@ export default function Image() {
     eyebrow: 'RoboInvestor',
     title: 'Know your portfolio from their reports',
     subtitle:
-      'Equity research, your positions, and the reports your companies send.',
+      'Borrower and portfolio-company reports in your own framework, every value traced to its page.',
   })
 }

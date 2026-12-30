@@ -1,6 +1,7 @@
 'use client'
 
 import ContrastSection from '@/components/landing/ContrastSection'
+import EvaluationSection from '@/components/landing/EvaluationSection'
 import FinalCTA from '@/components/landing/FinalCTA'
 import Footer from '@/components/landing/Footer'
 import Header from '@/components/landing/Header'
@@ -26,11 +27,12 @@ export default function LandingPageContent() {
         <ContrastSection />
         <Spotlights
           id="features"
-          eyebrow="Inside your fund"
-          heading="Your positions and your companies' reports, in your fund's graph"
-          intro="Track what the fund holds and read what its companies share or send, then ask about both from the AI chat you already use."
+          eyebrow="From outside the company"
+          heading="The reports companies send you, in your own graph"
+          intro="Read what borrowers and portfolio companies send or share, keep it beside the positions you hold, and ask about both from the AI chat you already use."
           spotlights={fundSpotlights}
         />
+        <EvaluationSection />
         <Spotlights
           id="public-companies"
           eyebrow="Public-company research"
