@@ -192,6 +192,7 @@ describe('headlineFacts', () => {
   it.each([
     ['exact first', '-5', '-8'],
     ['INF first', 'INF', '-8'],
+    ['the other blank', '-5', ''],
   ])(
     'prefers the more precise of a figure stated twice (%s)',
     (_, exact, rounded) => {

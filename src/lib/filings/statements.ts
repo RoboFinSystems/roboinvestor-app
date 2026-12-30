@@ -144,7 +144,7 @@ function spanPreferenceFor(form: string | undefined): SpanPreference {
 
 /** How exactly a fact is stated: its `decimals`, `INF` highest, unstated lowest. */
 function precisionOf(fact: Fact): number {
-  if (fact.decimals === null) return -Infinity
+  if (!fact.decimals?.trim()) return -Infinity
   if (fact.decimals.trim().toUpperCase() === 'INF') return Infinity
   const places = Number(fact.decimals)
   return Number.isNaN(places) ? -Infinity : places
