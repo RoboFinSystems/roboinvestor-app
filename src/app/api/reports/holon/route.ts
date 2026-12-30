@@ -1,3 +1,4 @@
+import { readJsonBody } from '@/lib/request-body'
 import type { NextRequest } from 'next/server'
 import { fetchArtifact } from './upstream'
 import {
@@ -88,12 +89,13 @@ export async function POST(req: NextRequest) {
     return refuse('Bearer Authorization header required', 401)
   }
 
-  let body: { url?: unknown }
-  try {
-    body = (await req.json()) as { url?: unknown }
-  } catch {
-    return refuse('Invalid request body', 400)
+  const read = await readJsonBody(req)
+  if (!read.ok) {
+    return read.reason === 'too_large'
+      ? refuse('Request body is too large', 413)
+      : refuse('Invalid request body', 400)
   }
+  const body = read.body as { url?: unknown } | null
 
   if (typeof body?.url !== 'string' || !body.url) {
     return refuse('Missing url', 400)
