@@ -1,7 +1,7 @@
 /**
  * @vitest-environment node
  */
-import { MAX_JSON_BODY_BYTES } from '@/lib/request-body'
+import { MAX_JSON_BODY_BYTES, readJsonBody } from '@/lib/request-body'
 import { NextRequest } from 'next/server'
 import { describe, expect, it, vi } from 'vitest'
 import { POST as contact } from '../contact/route'
@@ -87,4 +87,23 @@ it('reads a small body whole, multi-byte text included', async () => {
     'true',
     expect.anything()
   )
+})
+
+it('reads a character split across two chunks', async () => {
+  const bytes = new TextEncoder().encode('{"note":"é✓"}')
+  const body = new ReadableStream<Uint8Array>({
+    start(controller) {
+      for (const byte of bytes) controller.enqueue(Uint8Array.of(byte))
+      controller.close()
+    },
+  })
+  const request = new NextRequest('http://localhost/api', {
+    method: 'POST',
+    body,
+    duplex: 'half',
+  })
+  expect(await readJsonBody(request)).toEqual({
+    ok: true,
+    body: { note: 'é✓' },
+  })
 })
