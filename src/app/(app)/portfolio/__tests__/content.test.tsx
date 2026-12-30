@@ -1,4 +1,5 @@
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -663,5 +664,265 @@ describe('portfolio page details', () => {
         source_graph_id: 'kg_y',
       })
     )
+  })
+})
+
+describe('writes stay with their fund and their company', () => {
+  const byId = (id: string) => document.getElementById(id) as HTMLInputElement
+  const fill = (id: string, value: string) =>
+    fireEvent.change(byId(id), { target: { value } })
+  const press = (name: string | RegExp) =>
+    fireEvent.click(screen.getByRole('button', { name }))
+  const choose = (name: string) => fireEvent.click(screen.getAllByText(name)[0])
+  const settle = () => act(() => new Promise((r) => setTimeout(r, 50)))
+  const deferred = () => {
+    let done!: (value: unknown) => void
+    const promise = new Promise((resolve) => {
+      done = resolve
+    })
+    return { promise, done }
+  }
+
+  const holdingsOf = (issuer: string) => ({
+    holdings: [
+      {
+        entityId: issuer,
+        entityName: issuer,
+        sourceGraphId: null,
+        totalCostBasisDollars: 1,
+        totalCurrentValueDollars: null,
+        positionCount: 1,
+        securities: ['S1', 'S2'].map((name) => ({
+          securityId: name.toLowerCase(),
+          securityName: name,
+          securityType: 'warrant',
+          quantity: 1,
+          quantityType: 'shares',
+          costBasisDollars: 1,
+          currentValueDollars: null,
+        })),
+      },
+    ],
+  })
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    graphs.current = [{ graphId: 'graph-a', graphName: 'Graph A' }]
+    graphs.selectedId = null
+    listPortfolios.mockResolvedValue({
+      portfolios: [portfolio('p1', 'Fund One'), portfolio('p2', 'Fund Two')],
+    })
+    getHoldings.mockImplementation(async (_g: string, p: string) =>
+      holdingsOf(p === 'p1' ? 'Issuer One' : 'Issuer Two')
+    )
+    listEntities.mockResolvedValue([
+      { id: 'e-acme', name: 'Acme', sourceGraphId: 'kg-acme' },
+      { id: 'e-file', name: 'Beta', sourceGraphId: null },
+    ])
+    createSecurity.mockReset().mockResolvedValue({ id: 'sec-1' })
+    updatePortfolioBlock.mockReset().mockResolvedValue({})
+    listPositions.mockReset().mockResolvedValue({ positions: [] })
+    updateSecurity.mockReset().mockResolvedValue({})
+    deleteSecurity.mockReset().mockResolvedValue({})
+  })
+
+  const openAdd = async () => {
+    await screen.findByText('Issuer One')
+    press(/Add Security/i)
+    await screen.findByRole('option', { name: 'Acme' })
+  }
+
+  /** An add to Fund One that saved and still reported an error, then Cancel. */
+  const landedButFailed = async () => {
+    render(<PortfolioPageContent />)
+    await openAdd()
+    fill('sec-name', 'First')
+    fill('sec-qty', '10')
+    updatePortfolioBlock.mockRejectedValueOnce(new Error('network error'))
+    press('Add')
+    await screen.findByText('network error')
+    listPositions.mockImplementation(
+      async (_g: string, o: { portfolioId: string; securityId: string }) => ({
+        positions:
+          o.portfolioId === 'p1' && o.securityId === 'sec-1'
+            ? [{ id: 'pos-1' }]
+            : [],
+      })
+    )
+    press('Cancel')
+    createSecurity.mockResolvedValue({ id: 'sec-2' })
+  }
+
+  it('drops the last company’s graph with the company', async () => {
+    render(<PortfolioPageContent />)
+    await openAdd()
+    fill('sec-entity', 'e-acme')
+    expect(byId('sec-graph').value).toBe('kg-acme')
+    fill('sec-entity', 'e-file')
+    expect(byId('sec-graph').value).toBe('')
+    fill('sec-entity', 'e-acme')
+    fill('sec-entity', '')
+    fill('sec-name', 'S')
+    fill('sec-qty', '1')
+    press('Add')
+    await waitFor(() =>
+      expect(createSecurity).toHaveBeenCalledWith(
+        'graph-a',
+        expect.objectContaining({ entity_id: null, source_graph_id: null })
+      )
+    )
+  })
+
+  it('keeps a graph id the user typed', async () => {
+    render(<PortfolioPageContent />)
+    await openAdd()
+    fill('sec-graph', 'kg-typed')
+    fill('sec-entity', 'e-file')
+    expect(byId('sec-graph').value).toBe('kg-typed')
+  })
+
+  const openLink = async (link: {
+    entityId: string | null
+    sourceGraphId: string | null
+  }) => {
+    getSecurity.mockResolvedValue({ id: 's1', ...link })
+    render(<PortfolioPageContent />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Link S1' }))
+    await screen.findByRole('option', { name: 'Beta' })
+    await waitFor(() =>
+      expect(byId('edit-graph').value).toBe(link.sourceGraphId ?? '')
+    )
+  }
+
+  it.each([
+    ['a listed company', 'e-acme'],
+    ['a company the list does not have', 'e-gone'],
+  ])('clears the graph when relinking from %s', async (_what, entityId) => {
+    await openLink({ entityId, sourceGraphId: 'kg-acme' })
+    fill('edit-entity', 'e-file')
+    press('Save')
+    await waitFor(() =>
+      expect(updateSecurity).toHaveBeenCalledWith('graph-a', 's1', {
+        entity_id: 'e-file',
+        source_graph_id: null,
+      })
+    )
+  })
+
+  it('leaves an unlinked security’s own graph id alone', async () => {
+    await openLink({ entityId: null, sourceGraphId: 'kg-typed' })
+    fill('edit-entity', 'e-file')
+    press('Save')
+    await waitFor(() =>
+      expect(updateSecurity).toHaveBeenCalledWith('graph-a', 's1', {
+        entity_id: 'e-file',
+      })
+    )
+  })
+
+  it('does not close another security’s dialog when a save lands', async () => {
+    await openLink({ entityId: null, sourceGraphId: null })
+    const save = deferred()
+    updateSecurity.mockReturnValue(save.promise)
+    fill('edit-entity', 'e-acme')
+    press('Save')
+    press('Cancel')
+    fireEvent.click(screen.getByRole('button', { name: 'Link S2' }))
+    save.done({})
+    await settle()
+    expect(screen.getByText(/Link Security — S2/)).toBeInTheDocument()
+  })
+
+  it('leaves the holdings on screen alone when an add lands for another fund', async () => {
+    render(<PortfolioPageContent />)
+    await openAdd()
+    fill('sec-name', 'S')
+    fill('sec-qty', '1')
+    const write = deferred()
+    updatePortfolioBlock.mockReturnValue(write.promise)
+    press('Add')
+    await waitFor(() => expect(updatePortfolioBlock).toHaveBeenCalled())
+    press('Cancel')
+    choose('Fund Two')
+    await screen.findByText('Issuer Two')
+    // Its form is still being written, so another add waits for it.
+    expect(screen.getByRole('button', { name: /Add Security/i })).toBeDisabled()
+    write.done({})
+    await settle()
+    expect(screen.getByText('Issuer Two')).toBeInTheDocument()
+    expect(screen.queryByText('Issuer One')).toBeNull()
+    expect(screen.getByRole('button', { name: /Add Security/i })).toBeEnabled()
+  })
+
+  it('adds to another fund without touching the first fund’s security', async () => {
+    await landedButFailed()
+    choose('Fund Two')
+    await screen.findByText('Issuer Two')
+    press(/Add Security/i)
+    expect(byId('sec-name').value).toBe('')
+    await screen.findByRole('option', { name: 'Acme' })
+    fill('sec-name', 'Second')
+    fill('sec-entity', 'e-acme')
+    fill('sec-qty', '5')
+    press('Add')
+    await waitFor(() => expect(updatePortfolioBlock).toHaveBeenCalledTimes(2))
+    expect(updateSecurity).not.toHaveBeenCalled()
+    expect(deleteSecurity).not.toHaveBeenCalled()
+    expect(updatePortfolioBlock.mock.calls[1][1]).toBe('p2')
+    expect(
+      updatePortfolioBlock.mock.calls[1][2].positions.add[0].security_id
+    ).toBe('sec-2')
+
+    // The first fund's add is still there to finish.
+    await settle()
+    choose('Fund One')
+    await screen.findByText('Issuer One')
+    press(/Add Security/i)
+    expect(byId('sec-name').value).toBe('First')
+    press('Add')
+    await waitFor(() => expect(byId('sec-name')).toBeNull())
+    expect(updatePortfolioBlock).toHaveBeenCalledTimes(2)
+  })
+
+  it.each([
+    ['name', 'sec-name', 'Second'],
+    ['quantity', 'sec-qty', '25'],
+  ])(
+    'says the earlier add went through when the %s has changed since',
+    async (_what, field, value) => {
+      await landedButFailed()
+      press(/Add Security/i)
+      fill(field, value)
+      press('Add')
+      expect(
+        await screen.findByText(/First is already in this portfolio/)
+      ).toBeInTheDocument()
+      // Nothing is booked, renamed or lost on the user's behalf.
+      expect(updatePortfolioBlock).toHaveBeenCalledTimes(1)
+      expect(updateSecurity).not.toHaveBeenCalled()
+      expect(byId(field).value).toBe(value)
+
+      press('Add')
+      await waitFor(() => expect(updatePortfolioBlock).toHaveBeenCalledTimes(2))
+      expect(
+        updatePortfolioBlock.mock.calls[1][2].positions.add[0].security_id
+      ).toBe('sec-2')
+    }
+  )
+
+  it('can create in the new graph after a switch during a write', async () => {
+    createPortfolioBlock.mockReturnValue(new Promise(() => {}))
+    const { rerender } = render(<PortfolioPageContent />)
+    await screen.findByText('Issuer One')
+    press(/New Portfolio/i)
+    fill('name', 'X')
+    press('Create')
+    graphs.current = [{ graphId: 'graph-b', graphName: 'Graph B' }]
+    rerender(<PortfolioPageContent />)
+    await waitFor(() => expect(listPortfolios).toHaveBeenCalledWith('graph-b'))
+    await screen.findByText('Issuer One')
+    press(/New Portfolio/i)
+    fill('name', 'Y')
+    expect(screen.getByRole('button', { name: 'Create' })).toBeEnabled()
   })
 })
