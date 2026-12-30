@@ -213,6 +213,42 @@ const securityFields = (f: typeof emptySecurityForm) => ({
 })
 type SecurityFields = ReturnType<typeof securityFields>
 
+/** Whether two forms would book the same thing, however they were typed. */
+const sameAdd = (
+  a: typeof emptySecurityForm,
+  b: typeof emptySecurityForm
+): boolean => {
+  const booked = (f: typeof emptySecurityForm) =>
+    JSON.stringify([
+      securityFields(f),
+      parseQuantity(f.quantity),
+      f.quantity_type,
+      parseMoneyToCents(f.cost_basis),
+    ])
+  return booked(a) === booked(b)
+}
+
+/** A security already written for a fund whose position write reported an error. */
+interface PendingSecurity {
+  id: string
+  /** The form as it was when that position write was sent. */
+  attempted: typeof emptySecurityForm
+  /** The form as it was left, to reopen on. */
+  form: typeof emptySecurityForm
+}
+
+/**
+ * The source graph after another company is chosen: the new company's own, or
+ * none where it has none. What the last company filled in goes with it; an id
+ * the user typed stays.
+ */
+const sourceGraphAfter = (
+  current: string,
+  previousGraph: string | null | undefined,
+  nextGraph: string | null | undefined
+): string =>
+  nextGraph || (current.trim() === (previousGraph ?? '') ? '' : current)
+
 const PortfolioPageContent: FC = function () {
   const [portfolios, setPortfolios] = useState<Portfolio[]>([])
   const [selectedPortfolio, setSelectedPortfolio] = useState<Portfolio | null>(
@@ -239,15 +275,16 @@ const PortfolioPageContent: FC = function () {
   const [createModalError, setCreateModalError] = useState<string | null>(null)
   const [showSecurityModal, setShowSecurityModal] = useState(false)
   const [securityForm, setSecurityForm] = useState(emptySecurityForm)
-  // The security this modal session already created, and the fields it was
-  // created from. "Add Security" is two writes; when the position write fails
-  // the retry must reuse this security rather than mint a second one.
-  // It survives closing the modal (the form keeps its values too), and is
-  // cleared on success and on a graph switch.
-  const [pendingSecurity, setPendingSecurity] = useState<{
-    id: string
-    fields: SecurityFields
-  } | null>(null)
+  // Securities already created whose position write failed, by portfolio id.
+  // "Add Security" is two writes; the retry must reuse the security rather
+  // than mint a second one. An entry belongs to the fund it was written for,
+  // and no other fund's add may touch it. It survives closing the modal, and
+  // is cleared on success and on a graph switch.
+  const [pendingSecurities, setPendingSecurities] = useState<
+    Record<string, PendingSecurity>
+  >({})
+  const dropPending = (portfolioId: string) =>
+    setPendingSecurities(({ [portfolioId]: _done, ...others }) => others)
   const [creatingSecurity, setCreatingSecurity] = useState(false)
   const [securityModalError, setSecurityModalError] = useState<string | null>(
     null
@@ -292,6 +329,13 @@ const PortfolioPageContent: FC = function () {
   const activeSelection =
     selectedPortfolio && selectionGraphId === graphId ? selectedPortfolio : null
   const totals = fundTotals(holdings)
+  // The fund on screen now, for a write to check when it lands: its fund may
+  // no longer be the one its holdings would be shown under.
+  const activeId = activeSelection?.id ?? null
+  const activeIdRef = useRef(activeId)
+  useEffect(() => {
+    activeIdRef.current = activeId
+  }, [activeId])
 
   const loadLinkedEntities = useCallback(async () => {
     if (!graphId) return
@@ -380,6 +424,7 @@ const PortfolioPageContent: FC = function () {
   // What the security currently carries, so the modal opens on it and a save
   // sends only what the user changed.
   const [editLoaded, setEditLoaded] = useState({
+    known: false,
     entityId: '',
     sourceGraphId: '',
   })
@@ -393,7 +438,7 @@ const PortfolioPageContent: FC = function () {
       setEditSecurityName(securityName)
       setEditEntityId('')
       setEditSourceGraphId('')
-      setEditLoaded({ entityId: '', sourceGraphId: '' })
+      setEditLoaded({ known: false, entityId: '', sourceGraphId: '' })
       editTouched.current = false
       setEditError(null)
       loadLinkedEntities()
@@ -407,6 +452,7 @@ const PortfolioPageContent: FC = function () {
           if (seq !== editSeq.current || graphIdRef.current !== requestGraphId)
             return
           const loaded = {
+            known: true,
             entityId: security?.entityId ?? '',
             sourceGraphId: security?.sourceGraphId ?? '',
           }
@@ -431,6 +477,8 @@ const PortfolioPageContent: FC = function () {
   const handleEditSecurity = useCallback(async () => {
     if (!graphId || !editSecurityId) return
     const requestGraphId = graphId
+    // Another security's dialog may be open by the time this one's save lands.
+    const session = editSeq.current
     try {
       setSavingEdit(true)
       setEditError(null)
@@ -439,7 +487,12 @@ const PortfolioPageContent: FC = function () {
       if (editEntityId && editEntityId !== editLoaded.entityId)
         updates.entity_id = editEntityId
       const sourceGraphId = editSourceGraphId.trim()
-      if (sourceGraphId && sourceGraphId !== editLoaded.sourceGraphId)
+      if (updates.entity_id) {
+        // A new company takes its own graph, or none: the server copies fields
+        // as sent, so the last company's graph stays unless it is cleared.
+        if (!editLoaded.known || sourceGraphId !== editLoaded.sourceGraphId)
+          updates.source_graph_id = sourceGraphId || null
+      } else if (sourceGraphId && sourceGraphId !== editLoaded.sourceGraphId)
         updates.source_graph_id = sourceGraphId
       if (Object.keys(updates).length === 0) {
         setShowEditSecurityModal(false)
@@ -455,10 +508,11 @@ const PortfolioPageContent: FC = function () {
       // The write targeted the right graph, but the graph-change reset has
       // already cleared this modal and reloaded holdings if the graph moved.
       if (graphIdRef.current !== requestGraphId) return
-      setShowEditSecurityModal(false)
-      if (activeSelection) loadHoldings(activeSelection.id)
+      if (session === editSeq.current) setShowEditSecurityModal(false)
+      if (activeIdRef.current) loadHoldings(activeIdRef.current)
     } catch (err) {
       if (graphIdRef.current !== requestGraphId) return
+      if (session !== editSeq.current) return
       setEditError(
         err instanceof Error ? err.message : 'Failed to update security'
       )
@@ -471,7 +525,6 @@ const PortfolioPageContent: FC = function () {
     editEntityId,
     editSourceGraphId,
     editLoaded,
-    activeSelection,
     loadHoldings,
   ])
 
@@ -491,7 +544,12 @@ const PortfolioPageContent: FC = function () {
     setLinkedEntities([])
     setEntitiesError(null)
     setLoadingEntities(false)
-    setPendingSecurity(null)
+    setPendingSecurities({})
+    // A write still in flight for the old graph clears no flag here when it
+    // lands, so the buttons it disabled are given back now.
+    setCreating(false)
+    setCreatingSecurity(false)
+    setSavingEdit(false)
     setShowCreateModal(false)
     setCreateModalError(null)
     setShowSecurityModal(false)
@@ -574,6 +632,7 @@ const PortfolioPageContent: FC = function () {
 
     const requestGraphId = graphId
     const requestPortfolioId = activeSelection.id
+    const pendingSecurity = pendingSecurities[requestPortfolioId]
     try {
       setCreatingSecurity(true)
       setSecurityModalError(null)
@@ -592,11 +651,13 @@ const PortfolioPageContent: FC = function () {
         return (security as { id: string }).id
       }
       const finish = () => {
-        setPendingSecurity(null)
+        dropPending(requestPortfolioId)
         setShowSecurityModal(false)
         setSecurityModalError(null)
         setSecurityForm(emptySecurityForm)
-        loadHoldings(requestPortfolioId)
+        // Another fund may have been chosen since; its own load is right.
+        if (activeIdRef.current === requestPortfolioId)
+          loadHoldings(requestPortfolioId)
       }
       let securityId: string
       if (!pendingSecurity) {
@@ -612,11 +673,23 @@ const PortfolioPageContent: FC = function () {
         })
         if (graphIdRef.current !== requestGraphId) return
         if ((existing?.positions ?? []).length > 0) {
-          finish()
+          if (sameAdd(pendingSecurity.attempted, securityForm)) {
+            finish()
+            return
+          }
+          // The form has changed since. That may be a correction to what is
+          // now booked or another security altogether, and only the user
+          // knows which: say what happened and write nothing.
+          dropPending(requestPortfolioId)
+          if (activeIdRef.current === requestPortfolioId)
+            loadHoldings(requestPortfolioId)
+          setSecurityModalError(
+            `The earlier add did go through: ${pendingSecurity.attempted.name.trim()} is already in this portfolio, as first entered. Nothing more was added. To add what is entered here as another security, choose Add again.`
+          )
           return
         }
 
-        const previous = pendingSecurity.fields
+        const previous = securityFields(pendingSecurity.attempted)
         const keys = Object.keys(fields) as Array<keyof SecurityFields>
         const changed = keys.filter((k) => fields[k] !== previous[k])
         // Only descriptive fields are patched. The company link is resolved
@@ -637,7 +710,7 @@ const PortfolioPageContent: FC = function () {
             pendingSecurity.id
           )
           if (graphIdRef.current !== requestGraphId) return
-          setPendingSecurity(null)
+          dropPending(requestPortfolioId)
           securityId = await created()
         } else {
           // Edited before the retry (a typo fixed): correct the security this
@@ -651,7 +724,14 @@ const PortfolioPageContent: FC = function () {
         }
       }
       if (graphIdRef.current !== requestGraphId) return
-      setPendingSecurity({ id: securityId, fields })
+      setPendingSecurities((held) => ({
+        ...held,
+        [requestPortfolioId]: {
+          id: securityId,
+          attempted: securityForm,
+          form: securityForm,
+        },
+      }))
 
       // 2. Add the position. Both ids were captured together, so this cannot
       // post one graph's portfolio id against another graph.
@@ -690,8 +770,14 @@ const PortfolioPageContent: FC = function () {
   }
 
   const closeSecurityModal = () => {
-    // The form and any security already created for it stay, so reopening and
-    // adding again finishes that security rather than creating another.
+    // A security already created for this fund keeps the form with it, so
+    // reopening and adding again finishes that one rather than another.
+    if (activeId && pendingSecurities[activeId])
+      setPendingSecurities((held) =>
+        held[activeId]
+          ? { ...held, [activeId]: { ...held[activeId], form: securityForm } }
+          : held
+      )
     setShowSecurityModal(false)
   }
 
@@ -810,11 +896,17 @@ const PortfolioPageContent: FC = function () {
                   <Button
                     size="sm"
                     color="secondary"
+                    // An add cancelled while it was being written is still
+                    // landing; its form is not another add's to fill in.
+                    disabled={creatingSecurity}
                     onClick={() => {
                       setSecurityModalError(null)
-                      // Keep the form only while a written security awaits
-                      // its position; otherwise a reopen starts clean.
-                      if (!pendingSecurity) setSecurityForm(emptySecurityForm)
+                      // Reopen on the form of a security this fund still
+                      // awaits a position for; otherwise start clean.
+                      setSecurityForm(
+                        pendingSecurities[activeSelection.id]?.form ??
+                          emptySecurityForm
+                      )
                       loadLinkedEntities()
                       setShowSecurityModal(true)
                     }}
@@ -1161,14 +1253,17 @@ const PortfolioPageContent: FC = function () {
                   value={securityForm.entity_id}
                   onChange={(e) => {
                     const entityId = e.target.value
-                    const entity = linkedEntities.find(
-                      (ent) => ent.id === entityId
-                    )
+                    const graphOf = (id: string) =>
+                      linkedEntities.find((ent) => ent.id === id)
+                        ?.source_graph_id
                     setSecurityForm((f) => ({
                       ...f,
                       entity_id: entityId,
-                      source_graph_id:
-                        entity?.source_graph_id || f.source_graph_id,
+                      source_graph_id: sourceGraphAfter(
+                        f.source_graph_id,
+                        graphOf(f.entity_id),
+                        graphOf(entityId)
+                      ),
                     }))
                   }}
                 >
@@ -1314,14 +1409,24 @@ const PortfolioPageContent: FC = function () {
                   value={editEntityId}
                   onChange={(e) => {
                     const entityId = e.target.value
-                    const entity = linkedEntities.find(
-                      (ent) => ent.id === entityId
-                    )
+                    // The security's own link may name a company the list
+                    // does not have; what it was loaded with stands for it.
+                    const graphOf = (id: string) =>
+                      linkedEntities.find((ent) => ent.id === id)
+                        ?.source_graph_id ||
+                      (id === editLoaded.entityId
+                        ? editLoaded.sourceGraphId
+                        : null)
                     editTouched.current = true
                     setEditEntityId(entityId)
-                    if (entity?.source_graph_id) {
-                      setEditSourceGraphId(entity.source_graph_id)
-                    }
+                    setEditSourceGraphId(
+                      sourceGraphAfter(
+                        editSourceGraphId,
+                        // With no company, the id was a person's to give.
+                        editEntityId ? graphOf(editEntityId) : null,
+                        graphOf(entityId)
+                      )
+                    )
                   }}
                 >
                   <option value="">No company linked</option>
