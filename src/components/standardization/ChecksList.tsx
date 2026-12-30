@@ -4,17 +4,25 @@ import type { Company, CompanyChecks } from '@/lib/standardization/load'
 import { loadChecks } from '@/lib/standardization/load'
 import { shortName } from '@/lib/standardization/model'
 import { Alert, Spinner } from '@robosystems/core/ui'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 const words = (qname: string): string =>
   (qname.split(':').pop() ?? qname).replace(/([a-z])([A-Z])/g, '$1 $2')
 
-/** A difference as it reads: an amount in millions, or points for a rate. */
+/**
+ * A difference as it reads: millions for a large amount, in full below that,
+ * and points for a rate. The read carries no unit, so only a value under 1 is
+ * taken for a rate; from there up the number stands as it is.
+ */
 function difference(value: unknown): string {
   if (typeof value !== 'number') return ''
-  return Math.abs(value) >= 1e5
-    ? `${Math.round(value / 1e6).toLocaleString('en-US')}m`
-    : `${(value * 100).toFixed(1)} pts`
+  const size = Math.abs(value)
+  if (size >= 1e6) return `${Math.round(value / 1e6).toLocaleString('en-US')}m`
+  if (size >= 1)
+    return value.toLocaleString('en-US', {
+      maximumFractionDigits: size >= 1e3 ? 0 : 2,
+    })
+  return `${(value * 100).toFixed(1)} pts`
 }
 
 const day = (value: string | null | undefined): string =>
@@ -32,18 +40,29 @@ export function ChecksList({
   graphId: string
   companies: Company[]
 }) {
-  const [checks, setChecks] = useState<CompanyChecks[] | null>(null)
+  // The reports the list is about. The page hands over a new array at every
+  // refresh; the same reports read again keep their list up meanwhile, and
+  // another set's list never shows in its place.
+  const about = [graphId, ...companies.map((c) => c.sourceReportId)].join(' ')
+  const [held, setHeld] = useState<{
+    about: string
+    checks: CompanyChecks[]
+  } | null>(null)
+  const asked = useRef(0)
+  const answered = useRef(0)
 
   useEffect(() => {
-    let cancelled = false
-    setChecks(null)
-    void loadChecks(graphId, companies).then((result) => {
-      if (!cancelled) setChecks(result)
+    const read = ++asked.current
+    void loadChecks(graphId, companies).then((checks) => {
+      // Only an older answer is dropped. Dropping any that a refresh overtook
+      // would leave a read slower than the refresh never shown.
+      if (read < answered.current) return
+      answered.current = read
+      setHeld({ about, checks })
     })
-    return () => {
-      cancelled = true
-    }
-  }, [graphId, companies])
+  }, [graphId, companies, about])
+
+  const checks = held?.about === about ? held.checks : null
 
   if (!checks) {
     return (

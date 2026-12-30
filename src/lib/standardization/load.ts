@@ -49,6 +49,11 @@ export interface Company {
   /** Values on the face of the received statements that no framework line takes. */
   left: InvestorStandardization['left']
   column: CompanyColumn
+  /**
+   * Period ends whose adjustments could not be read. Those periods hold the
+   * reported values alone, which is not the same as having no adjustment.
+   */
+  adjustmentsUnread: string[]
 }
 
 /** The most companies shown side by side; past this a table stops reading. */
@@ -231,13 +236,14 @@ export async function loadComparison(
         const views = await Promise.all(
           (indexed?.column.periods ?? [])
             .slice(0, YEARS_SHOWN)
-            .map(async (periodEnd) => ({
-              periodEnd,
-              // A period with no adjustments has no adjusted view to read.
-              view: await clients.investor
+            // A period with no adjustments answers with an empty view, so an
+            // error here is a read that failed and never "there are none".
+            .map((periodEnd) =>
+              clients.investor
                 .getAdjustedReport(graphId, report.reportId, { periodEnd })
-                .catch(() => null),
-            }))
+                .then((view) => ({ periodEnd, view, failed: false }))
+                .catch(() => ({ periodEnd, view: null, failed: true }))
+            )
         )
         return { name, held, report, record, indexed, own, views }
       })
@@ -282,6 +288,7 @@ export async function loadComparison(
       checks: [record.checks.filter((c) => c.ok).length, record.checks.length],
       left: record.left,
       column: indexed.column,
+      adjustmentsUnread: views.filter((v) => v.failed).map((v) => v.periodEnd),
     })
   }
   return {

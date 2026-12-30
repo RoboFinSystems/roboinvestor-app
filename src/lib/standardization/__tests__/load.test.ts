@@ -204,7 +204,7 @@ describe('loadComparison', () => {
           : packageFor('f-beta', '2024-06-30')
       )
     )
-    // A company with no adjusted view must not take the page down.
+    // Adjustments that cannot be read are named, and do not take the page down.
     investor.getAdjustedReport.mockRejectedValue(new Error('no adjusted view'))
 
     const result = await loadComparison('kg-fund')
@@ -232,6 +232,7 @@ describe('loadComparison', () => {
       { periodEnd: '2024-12-31' }
     )
     expect(acme.sourceMissing).toBe(false)
+    expect(acme.adjustmentsUnread).toEqual(['2024-12-31'])
     expect(acme.checks).toEqual([1, 2])
     expect(acme.mappingReviewed).toBe(false)
     expect(acme.sourceReportName).toBe('rpt-src')

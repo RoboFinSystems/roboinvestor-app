@@ -1,7 +1,7 @@
 'use client'
 
 import { MAX_COMPANIES } from '@/lib/standardization/load'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { HiChevronDown } from 'react-icons/hi'
 
 interface CompanyPickerProps {
@@ -25,13 +25,16 @@ export function CompanyPicker({
   const [draft, setDraft] = useState<Set<string>>(new Set(selected))
   const [filter, setFilter] = useState('')
 
-  // Opening starts from what is on screen, not from an abandoned draft.
-  useEffect(() => {
-    if (open) {
+  // Opening starts from what is on screen, not from an abandoned draft. Only
+  // opening does: the page behind reads itself again every few seconds, and
+  // what is ticked here has to outlast that.
+  const toggleOpen = () => {
+    if (!open) {
       setDraft(new Set(selected))
       setFilter('')
     }
-  }, [open, selected])
+    setOpen(!open)
+  }
 
   const matches = useMemo(() => {
     const needle = filter.trim().toLowerCase()
@@ -55,7 +58,7 @@ export function CompanyPicker({
         type="button"
         aria-expanded={open}
         aria-haspopup="dialog"
-        onClick={() => setOpen((v) => !v)}
+        onClick={toggleOpen}
         className="inline-flex items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
       >
         Companies · {selected.length} of {available.length}
