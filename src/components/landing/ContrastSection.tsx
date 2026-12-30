@@ -18,27 +18,27 @@ export default function ContrastSection() {
             Off the PDF chain
           </div>
           <h2 className="font-heading mb-6 text-3xl font-bold text-white sm:text-4xl md:text-5xl">
-            Stop retyping investor updates
+            Stop retyping the reports you receive
           </h2>
           <p className="mx-auto max-w-3xl text-base text-gray-300 sm:text-lg md:text-xl">
-            A PDF update is out of date before it reaches your tracker. When
-            your portfolio companies keep their books on{' '}
+            Borrowers and portfolio companies send PDFs and workbooks, and
+            someone retypes them into a tracker.{' '}
+            <Link
+              href="/docs/reports-from-a-file"
+              className="text-primary-400 hover:text-primary-300 underline"
+            >
+              Your AI assistant loads the file as a report
+            </Link>{' '}
+            instead: each value keeps the page or cell it came from, and every
+            total is checked before it is saved. A company that keeps its books
+            on{' '}
             <a
               href="https://roboledger.ai"
               className="text-primary-400 hover:text-primary-300 underline"
             >
               RoboLedger
-            </a>
-            , they share reports straight into your fund, and your AI can
-            compare them with the public filings and answer questions about
-            them. A company that isn&apos;t still sends a PDF or a workbook:{' '}
-            <Link
-              href="/docs/reports-from-a-file"
-              className="text-primary-400 hover:text-primary-300 underline"
-            >
-              your AI assistant loads it as a report
-            </Link>
-            , every total checked, and nobody retypes it.
+            </a>{' '}
+            can share the report as data.
           </p>
         </div>
 

@@ -1,33 +1,18 @@
 import type { Spotlight } from './Spotlights'
 
-// The fund's own lane, for the GP: the positions it holds and the reports its companies share or send.
+// The receiving firm's lane: the reports companies send or share, then the positions it holds.
 export const fundSpotlights: Spotlight[] = [
-  {
-    id: 'portfolio',
-    label: 'Portfolio',
-    title: 'Every private position, grouped by company',
-    description:
-      'Preferred stock, SAFEs, LLC units, and warrants, rolled up by issuer with cost basis and current value. Add a position, re-mark one, or record an exit from your AI chat in one update.',
-    bullets: [
-      'LLC units, LP interests, SAFEs, notes, warrants, options, and RSUs. Record liquidation preference, cap, strike, and vesting through your AI assistant; the app does not show them or model a waterfall from them yet.',
-      'Holdings grouped by issuer, with cost basis and current value. The value is the mark you record; RoboInvestor does not price positions.',
-      'Portfolio changes apply as one envelope: validated up front, rolled back on any failure',
-    ],
-    caption: 'Portfolio',
-    demo: 'portfolio',
-    demoLabel:
-      'A portfolio update from the AI chat adds an LLC position and a warrant, re-marks the Series A to a new 409A, and records an exit, while the fund totals follow.',
-  },
   {
     id: 'from-a-file',
     label: 'Reports from a file',
     title: 'A PDF or a spreadsheet, read into your graph',
     description:
-      "Most portfolio companies keep their books somewhere else and send a workbook or a PDF. Hand it to your AI assistant and it loads the report into your fund's graph, checked before anything is saved.",
+      'Most borrowers and portfolio companies keep their books somewhere else and send a workbook or a PDF. Hand it to your AI assistant and it loads the report into your graph, checked before anything is saved.',
     bullets: [
       'Every number keeps the cell or the page it came from',
       'Every total has to equal the lines beneath it, or the report is refused',
-      "Lines are named with standard reporting concepts, so one company's report compares with another's",
+      "Lines are named with standard reporting concepts, and the company's own wording is kept",
+      'To compare companies, each report goes into your own taxonomy framework: your lines, totals and ratios, through a mapping a person reviews',
       'Your assistant says what it decided (the units, lines it arranged differently, anything the file gets wrong), and you check it before you rely on the report',
       'Actual results only for now: budget and forecast columns are left out. A spreadsheet reads more reliably than a PDF',
     ],
@@ -51,6 +36,22 @@ export const fundSpotlights: Spotlight[] = [
     demo: 'reports',
     demoLabel:
       "A portfolio company's annual report arriving in Portfolio Reports, opening rendered, and answering why cash fell.",
+  },
+  {
+    id: 'portfolio',
+    label: 'Portfolio',
+    title: 'Every private position, grouped by company',
+    description:
+      'Preferred stock, SAFEs, LLC units, and warrants, rolled up by issuer with cost basis and current value. Add a position, re-mark one, or record an exit from your AI chat in one update.',
+    bullets: [
+      'LLC units, LP interests, SAFEs, notes, warrants, options, and RSUs. Record liquidation preference, cap, strike, and vesting through your AI assistant; the app does not show them or model a waterfall from them yet.',
+      'Holdings grouped by issuer, with cost basis and current value. The value is the mark you record; RoboInvestor does not price positions.',
+      'Portfolio changes apply as one envelope: validated up front, rolled back on any failure',
+    ],
+    caption: 'Portfolio',
+    demo: 'portfolio',
+    demoLabel:
+      'A portfolio update from the AI chat adds an LLC position and a warrant, re-marks the Series A to a new 409A, and records an exit, while the fund totals follow.',
   },
 ]
 

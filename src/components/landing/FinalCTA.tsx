@@ -12,9 +12,8 @@ export default function FinalCTA() {
           Your portfolio, from their reports
         </h2>
         <p className="mb-12 text-xl text-gray-300">
-          Create an account to read the research and track your fund&apos;s
-          positions, or book 20 minutes about putting your portfolio on one
-          graph.
+          Book 20 minutes about the reports you receive and the framework you
+          read them in, or create an account and add a graph.
         </p>
         <div className="flex flex-col gap-4 sm:flex-row sm:justify-center">
           <Link
@@ -43,8 +42,9 @@ export default function FinalCTA() {
           </a>
         </div>
         <p className="mt-8 text-sm text-gray-500">
-          Research is free to read. A portfolio runs on its own graph, a
-          subscription you start at robosystems.ai.
+          Research is free to read, no account needed. A portfolio runs on its
+          own graph, from $99 a month, a subscription you start at
+          robosystems.ai.
         </p>
         <p className="mt-3 text-gray-400">
           Already have an account?{' '}

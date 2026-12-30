@@ -6,6 +6,14 @@ import { Dust, GraphGalaxies } from '@robosystems/core/graph-stage'
 
 const SOURCES = [
   {
+    name: 'Reports sent as files',
+    kind: 'From a borrower or portfolio company',
+    lines: [
+      'PDFs and workbooks, read by your AI assistant',
+      'Every total checked before it is saved',
+    ],
+  },
+  {
     name: 'Your positions',
     kind: 'Entered by you',
     lines: [
@@ -385,8 +393,9 @@ export default function InvestorSchemaSection() {
           </h2>
           <p className="mx-auto max-w-3xl text-base text-gray-300 sm:text-lg md:text-xl">
             RoboInvestor runs on RoboSystems, the open-source knowledge graph
-            for finance: your positions and the companies that issue them,
-            compared with the public filings in the SEC repository.
+            for finance: the reports you receive, in your own taxonomy
+            framework, beside your positions and the public filings in the SEC
+            repository.
           </p>
         </div>
 
@@ -415,7 +424,7 @@ export default function InvestorSchemaSection() {
               </div>
             </Step>
 
-            <Step n={2} title="Becomes one graph">
+            <Step n={2} title="Becomes a graph">
               <SchemaGraph />
               <p className="mt-4 text-center text-xs text-gray-400">
                 A position leads to its security and the company behind it, and

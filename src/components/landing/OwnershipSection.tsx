@@ -19,7 +19,8 @@ export default function OwnershipSection() {
           so are the databases under them: LadybugDB, DuckDB and PostgreSQL.
           There is no license to renew. Host it yourself and it keeps running
           whatever happens to any vendor, including us. You can change models
-          without starting over, and an open-weight model is an option.{' '}
+          without starting over, and when you host it yourself, an open-weight
+          model is an option.{' '}
           <a
             href="https://robosystems.ai/enterprise"
             className="text-primary-400 hover:text-primary-300 font-medium"

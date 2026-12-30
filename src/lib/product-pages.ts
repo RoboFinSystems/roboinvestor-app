@@ -43,7 +43,7 @@ export const PRODUCT_PAGES: ProductPage[] = [
     ogSubtitle:
       'Board packages read into one graph, every total checked before it is saved.',
     docsPath: '/docs/reports-from-a-file',
-    updated: '2026-11-21',
+    updated: '2026-12-29',
   },
 ]
 

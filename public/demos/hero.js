@@ -182,7 +182,7 @@ const html = `
 
 <div class="scene" id="s1"><div class="center">
   <div class="eyebrow" id="eb">Venture · Growth · Private equity</div>
-  <div class="big" style="margin-top:34px"><span class="wd" id="w1">Your</span> <span class="wd" id="w2">fund</span> <span class="wd" id="w3">runs</span> <span class="wd" id="w4">on</span><br><span class="wd grad" id="w5">other people's books.</span></div>
+  <div class="big" style="margin-top:34px"><span class="wd" id="w1">Your</span> <span class="wd" id="w2">fund</span> <span class="wd" id="w3">runs</span> <span class="wd" id="w4">on</span><br><span class="wd grad" id="w5">other people's reports.</span></div>
 </div></div>
 
 <div class="scene" id="s2a">
@@ -491,6 +491,7 @@ function setup(ctx) {
 // larger type throughout, and the connector flow turned vertical.
 const phoneCss = `
 .big { font-size: 64px; }
+#w5 { font-size: 58px; }
 .eyebrow { font-size: 16px; letter-spacing: .16em; }
 .caption { font-size: 34px; bottom: 64px; padding: 0 36px; line-height: 1.25; }
 #bm { left: 40px !important; top: 190px !important; }

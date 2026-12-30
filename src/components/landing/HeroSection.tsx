@@ -109,6 +109,9 @@ export default function HeroSection() {
               className="rounded-2xl border border-gray-800 bg-black shadow-2xl"
             />
           </div>
+          <p className="mt-4 text-center text-xs text-gray-500">
+            Cadence Labs and Halyard Robotics are demo companies.
+          </p>
 
           {/* Trust row, the same five as robosystems.ai's and roboledger.ai's. */}
           <ul className="mx-auto mt-10 flex max-w-5xl flex-wrap items-center justify-center gap-x-6 gap-y-3 text-xs text-gray-400 sm:text-sm md:mt-12">
