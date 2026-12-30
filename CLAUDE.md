@@ -56,7 +56,7 @@ npm run format:check # Check code formatting
 
 - Console examples come from core and follow the graph type (portfolio on a RoboInvestor graph, filing analysis on the SEC repository); this app supplies only the branding, in `src/lib/console-branding.ts`
 - Portfolio page: create portfolios, add securities and positions, and view holdings grouped by entity (`clients.investor.*`); cost basis is submitted in integer cents, parsed by `portfolio/money.ts`
-- Comparison page: companies standardized into one of the fund's frameworks, side by side, with each number's trail, the mappings and the failing totals (`src/lib/standardization/`). Read-only by design: mappings, adjustments, reviews and acceptances are made in a chat
+- Comparison page: companies standardized into one of the fund's frameworks, side by side, with each number's trail, the mappings and the failing totals (`src/lib/standardization/`). A person marks a mapping reviewed on the page; mappings, adjustments and acceptances are made in a chat
 - Entity browser across the user's RoboInvestor graphs
 
 ## Key Development Patterns

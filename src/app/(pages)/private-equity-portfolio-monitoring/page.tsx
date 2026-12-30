@@ -1,5 +1,4 @@
 import FinalCTA from '@/components/landing/FinalCTA'
-import TalkToUsButton from '@/components/landing/TalkToUsButton'
 import {
   CardGrid,
   JsonLd,
@@ -102,7 +101,6 @@ export default function PrivateEquityPortfolioMonitoringPage() {
               >
                 Book 20 minutes
               </a>
-              <TalkToUsButton className={OUTLINE_BUTTON_CLASS} />
               <Link href={page.docsPath} className={OUTLINE_BUTTON_CLASS}>
                 Read the guide
               </Link>
