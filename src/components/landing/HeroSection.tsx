@@ -34,7 +34,7 @@ export default function HeroSection() {
             <h1 className="font-heading mb-6 text-4xl leading-tight font-extrabold sm:text-5xl md:mb-8 md:text-7xl xl:mb-6 xl:text-5xl">
               <span className="block text-white">Know your portfolio</span>
               <span className="text-primary-300 mt-2 block pb-2">
-                from their books
+                from their reports
               </span>
             </h1>
 
