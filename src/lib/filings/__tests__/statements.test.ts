@@ -189,6 +189,38 @@ describe('headlineFacts', () => {
     ])
   })
 
+  it.each([
+    ['exact first', '-5', '-8'],
+    ['INF first', 'INF', '-8'],
+    ['the other blank', '-5', ''],
+  ])(
+    'prefers the more precise of a figure stated twice (%s)',
+    (_, exact, rounded) => {
+      const pair = [
+        { ...fact(Revenues, FY24, 32_667_300_000), decimals: exact },
+        { ...fact(Revenues, FY24, 32_700_000_000), decimals: rounded },
+      ]
+      for (const facts of [pair, pair.toReversed()]) {
+        const r = report(facts, [Revenues], [FY24])
+        expect(headlineFacts(r)[0]?.value).toBe(32_667_300_000)
+      }
+    }
+  )
+
+  it('keeps the first of two currencies, however precise the other is', () => {
+    const EUR = unit('EUR', '€')
+    const r = report(
+      [
+        { ...fact(Revenues, FY24, 100, EUR), decimals: '-6' },
+        { ...fact(Revenues, FY24, 108.5, USD), decimals: 'INF' },
+      ],
+      [Revenues],
+      [FY24],
+      [EUR, USD]
+    )
+    expect(headlineFacts(r)[0]).toMatchObject({ value: 100, symbol: '€' })
+  })
+
   it('labels a quarter', () => {
     const r = report([fact(Revenues, Q4_24, 30)], [Revenues], [Q4_24])
     expect(headlineFacts(r)[0]?.period).toBe('Quarter ending 2024-12-31')
