@@ -142,7 +142,18 @@ function spanPreferenceFor(form: string | undefined): SpanPreference {
   return form?.startsWith('10-Q') ? 'shortest' : 'longest'
 }
 
-/** The consolidated fact for a concept at its latest period, the preferred span first. */
+/** How exactly a fact is stated: its `decimals`, `INF` highest, unstated lowest. */
+function precisionOf(fact: Fact): number {
+  if (fact.decimals === null) return -Infinity
+  if (fact.decimals.trim().toUpperCase() === 'INF') return Infinity
+  const places = Number(fact.decimals)
+  return Number.isNaN(places) ? -Infinity : places
+}
+
+/**
+ * The consolidated fact for a concept at its latest period, the preferred span
+ * first. A figure stated twice, once exactly and once rounded, is the exact one.
+ */
 function latestConsolidated(
   report: NormalizedReport,
   ids: Set<string>,
@@ -160,10 +171,17 @@ function latestConsolidated(
     // beats one that could, whichever way the preference runs.
     const rank = prefer === 'shortest' ? (span > 0 ? -span : -Infinity) : span
     const key: [string, number] = [period.end, rank]
+    const moreExact =
+      best !== null &&
+      key[0] === bestKey?.[0] &&
+      key[1] === bestKey[1] &&
+      fact.unit === best.unit &&
+      precisionOf(fact) > precisionOf(best)
     if (
       !bestKey ||
       key[0] > bestKey[0] ||
-      (key[0] === bestKey[0] && key[1] > bestKey[1])
+      (key[0] === bestKey[0] && key[1] > bestKey[1]) ||
+      moreExact
     ) {
       best = fact
       bestKey = key
