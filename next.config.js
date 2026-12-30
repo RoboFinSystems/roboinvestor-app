@@ -49,6 +49,10 @@ const nextConfig = {
     ],
   },
   experimental: {
+    // The proxy runs on every page, and Next keeps a copy of the request body
+    // for it, up to 10 MB by default. Only server actions send a page a body,
+    // and theirs are ids, so this matches their own 1 MB limit.
+    proxyClientMaxBodySize: '1mb',
     // Server Actions POST to the page route and Next.js rejects the request
     // ("Invalid Server Actions request") unless the browser `Origin` matches
     // the `Host`/`x-forwarded-host` it sees. In prod the app runs on App Runner
